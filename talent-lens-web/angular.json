@@ -27,9 +27,9 @@
               }
             ],
             "styles": [
-              "src/styles.scss",
               "primeflex/themes/primeone-light.css",   
-              "primeflex/themes/primeone-dark.css"
+              "primeflex/themes/primeone-dark.css",
+              "src/styles.scss"
             ]
           },
           "configurations": {
@@ -37,7 +37,7 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "500kB",
+                  "maximumWarning": "1MB",
                   "maximumError": "1MB"
                 },
                 {

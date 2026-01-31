@@ -1,6 +1,5 @@
-import { Component } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { ButtonModule } from 'primeng/button';
-
 
 @Component({
   selector: 'app-home',
@@ -10,5 +9,4 @@ import { ButtonModule } from 'primeng/button';
   styleUrls: ['./home.scss'],
 })
 export class Home {
-
 }
