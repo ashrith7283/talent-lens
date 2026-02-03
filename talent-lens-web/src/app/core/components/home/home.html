@@ -1,3 +1,71 @@
-<p>home works!!!</p>
-<p-button label="Check" (onClick)="fetchSample()"></p-button>
-<p *ngIf="sample">Sample: {{ sample }}</p>
+<div class="interview-container p-p-4">
+  <div class="p-grid">
+    <div class="p-col-12 p-md-8">
+      <p-card header="Live Interview Session">
+         <div class="status-section p-mb-3">
+          <small>Connection Status:</small>
+          <p-tag [value]="connectionStatus" [severity]="statusColor"></p-tag>
+        </div>
+
+        <div class="video-grid">
+          <div class="video-box ai-view">
+            @if (!aiVideoActive) {
+              <div class="orb-container">
+                <div class="orb" [class.speaking]="isAiSpeaking" [class.thinking]="isAiThinking">
+                  <div class="inner-orb"></div>
+                  <div class="ring one"></div>
+                  <div class="ring two"></div>
+                  <div class="ring three"></div>
+                </div>
+              </div>
+            }
+            <div class="status-overlay">
+              <p-badge
+                [value]="isAiSpeaking ? 'AI SPEAKING...' : 'AI LISTENING'"
+                [severity]="isAiSpeaking ? 'info' : 'warn'"
+              ></p-badge>
+            </div>
+          </div>
+
+          <div class="video-box user-view">
+            <video #localVideo [srcObject]="localStream" autoplay playsinline muted></video>
+            <div class="status-overlay">
+              <p-badge value="YOU (CANDIDATE)" severity="success"></p-badge>
+            </div>
+          </div>
+        </div>
+
+        <ng-template pTemplate="footer">
+  <div class="footer-center">
+    <p-button
+      label="Start Interview"
+      icon="pi pi-play"
+      (onClick)="startInterview()"
+      [disabled]="interviewActive"
+      styleClass="p-button-success"
+    ></p-button>
+
+    <p-button
+      label="End Session"
+      icon="pi pi-power-off"
+      (onClick)="endInterview()"
+      [disabled]="!interviewActive"
+      styleClass="p-button-danger"
+    ></p-button>
+  </div>
+</ng-template>
+      </p-card>
+    </div>
+
+    <div class="p-col-12 p-md-4">
+      <p-card header="Interview Intelligence">
+        <div class="status-section p-mb-3">
+          <small>Connection Status:</small>
+          <p-tag [value]="connectionStatus" [severity]="statusColor"></p-tag>
+        </div>
+
+        <p-divider></p-divider>
+      </p-card>
+    </div>
+  </div>
+</div>

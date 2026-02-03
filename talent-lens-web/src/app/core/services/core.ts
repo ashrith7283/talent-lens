@@ -12,4 +12,5 @@ export class Core {
   getSample(): Observable<any> {
     return this.http.get(`${environment.apiUrl}sample`);
   }
+  
 }
