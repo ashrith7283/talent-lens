@@ -13,7 +13,7 @@ export class App implements OnInit{
 items: MenuItem[] | undefined;
 
     ngOnInit() {
-        this.items = [
+        /*this.items = [
             {
                 label: 'Home',
                 icon: 'pi pi-home',
@@ -24,6 +24,6 @@ items: MenuItem[] | undefined;
                 icon: 'pi pi-contact',
                 routerLink: ['/about']
             }
-        ];
+        ];*/
     }
   }
