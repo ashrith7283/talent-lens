@@ -2,14 +2,14 @@
   <p-card header="Live Interview Session">
     <div class="status-section">
       <small>Connection Status:</small>
-      <p-tag [value]="connectionStatus()" [severity]="statusColor"></p-tag>
+      <p-tag [value]="connectionStatus()" [severity]="statusColor()"></p-tag>
     </div>
 
     <div class="video-grid">
       <div class="video-box">
-        @if (!aiVideoActive) {
+        @if (!aiVideoActive()) {
           <div class="orb-container">
-            <div class="orb" [class.speaking]="isAiSpeaking">
+            <div class="orb" [class.speaking]="isAiSpeaking()">
               <div class="inner-orb"></div>
               <div class="ring"></div>
               <div class="ring"></div>
@@ -19,8 +19,8 @@
         }
         <div class="status-overlay">
           <p-badge
-            [value]="isAiSpeaking ? 'AI SPEAKING...' : 'AI LISTENING'"
-            [severity]="isAiSpeaking ? 'info' : 'warn'"
+            [value]="isAiSpeaking() ? 'AI SPEAKING...' : 'AI LISTENING'"
+            [severity]="isAiSpeaking() ? 'info' : 'warn'"
           ></p-badge>
         </div>
       </div>
@@ -39,7 +39,7 @@
           label="Start Interview"
           icon="pi pi-play"
           (onClick)="startInterview()"
-          [disabled]="interviewActive"
+          [disabled]="interviewActive()"
           styleClass="p-button-success"
         ></p-button>
 
@@ -47,7 +47,7 @@
           label="End Session"
           icon="pi pi-power-off"
           (onClick)="endInterview()"
-          [disabled]="!interviewActive"
+          [disabled]="!interviewActive()"
           styleClass="p-button-danger"
         ></p-button>
       </div>

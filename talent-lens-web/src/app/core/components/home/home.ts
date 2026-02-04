@@ -5,32 +5,27 @@ import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { CardModule } from 'primeng/card';
 import { TagModule } from 'primeng/tag';
-import { ScrollPanelModule } from 'primeng/scrollpanel';
-import { ProgressSpinnerModule } from 'primeng/progressspinner';
 import { BadgeModule } from 'primeng/badge';
-import { DividerModule } from 'primeng/divider';
 
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [ButtonModule, CommonModule, CardModule, TagModule, ScrollPanelModule, ProgressSpinnerModule, BadgeModule, DividerModule],
+  imports: [ButtonModule, CommonModule, CardModule, TagModule, BadgeModule],
   templateUrl: './home.html',
   styleUrls: ['./home.scss'],
 })
 export class Home implements OnInit, OnDestroy {
   @ViewChild('localVideo') localVideo!: ElementRef;
 
-  
   private pc: RTCPeerConnection | null = null;
   public localStream: MediaStream | null = null;
   
-  // State Variables
-  public interviewActive: boolean = false;
-  public aiVideoActive: boolean = false;
-  public isAiSpeaking: boolean = false;
-  public isAiThinking: boolean = false;
+  // State Variables as Signals
+  public interviewActive = signal<boolean>(false);
+  public aiVideoActive = signal<boolean>(false);
+  public isAiSpeaking = signal<boolean>(false);
   public connectionStatus = signal<string>('Ready to start');
-  public statusColor: 'info' | 'success' | 'danger' | 'warn' | 'secondary' | 'contrast' | undefined = 'info';
+  public statusColor = signal<'info' | 'success' | 'danger' | 'warn' | 'secondary' | 'contrast'>('info');
   
   constructor(private core: Core, private http: HttpClient) {}
 
@@ -40,7 +35,7 @@ export class Home implements OnInit, OnDestroy {
     } catch (err) {
       console.error("Could not access camera", err);
       this.connectionStatus.set("Camera Error");
-      this.statusColor = 'danger';
+      this.statusColor.set('danger');
     }
   }
 
@@ -48,9 +43,9 @@ export class Home implements OnInit, OnDestroy {
    * Initiates the WebRTC handshake with Python FastAPI
    */
   async startInterview() {
-    this.interviewActive = true;
+    this.interviewActive.set(true);
     this.connectionStatus.set('Connecting to AI...');
-    this.statusColor = 'warn';
+    this.statusColor.set('warn');
 
     this.pc = new RTCPeerConnection({
       iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
@@ -88,14 +83,14 @@ export class Home implements OnInit, OnDestroy {
         await this.pc!.setRemoteDescription(remoteDesc);
         
         this.connectionStatus.set('Live - Interview in Progress');
-        this.statusColor = 'success';
+        this.statusColor.set('success');
         console.log("Handshake Complete!");
       },
       error: (err) => {
         console.error("Handshake failed", err);
         this.endInterview();
         this.connectionStatus.set('Connection Failed');
-        this.statusColor = 'danger';
+        this.statusColor.set('danger');
       }
     });
   }
@@ -104,26 +99,20 @@ export class Home implements OnInit, OnDestroy {
    * Clean up the connection and stop the tracks
    */
   endInterview() {
-    this.interviewActive = false;
-    this.aiVideoActive = false;
+    this.interviewActive.set(false);
+    this.aiVideoActive.set(false);
     this.connectionStatus.set('Session Ended');
-    this.statusColor = 'info';
+    this.statusColor.set('info');
 
     if (this.pc) {
       this.pc.close();
       this.pc = null;
     }
     
-  //WWWthis.localStream?.getTracks().forEach(t => t.stop());
+    this.localStream?.getTracks().forEach(t => t.stop());
   }
 
   ngOnDestroy() {
     this.endInterview();
-    this.localStream?.getTracks().forEach(t => t.stop());
-  }
-
-  simulateSpeaking() {
-    this.isAiSpeaking = true;
-    setTimeout(() => this.isAiSpeaking = false, 3000);
   }
 }
