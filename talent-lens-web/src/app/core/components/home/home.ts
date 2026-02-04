@@ -1,4 +1,4 @@
-import { Component, ElementRef, OnInit, ViewChild, OnDestroy } from '@angular/core';
+import { Component, ElementRef, OnInit, ViewChild, OnDestroy, signal } from '@angular/core';
 import { ButtonModule } from 'primeng/button';
 import { Core } from '../../services/core';
 import { CommonModule } from '@angular/common';
@@ -19,8 +19,7 @@ import { DividerModule } from 'primeng/divider';
 })
 export class Home implements OnInit, OnDestroy {
   @ViewChild('localVideo') localVideo!: ElementRef;
-  public isAiSpeaking: boolean = false;
-  public isAiThinking: boolean = false;
+
   
   private pc: RTCPeerConnection | null = null;
   public localStream: MediaStream | null = null;
@@ -28,7 +27,9 @@ export class Home implements OnInit, OnDestroy {
   // State Variables
   public interviewActive: boolean = false;
   public aiVideoActive: boolean = false;
-  public connectionStatus: string = 'Ready to start';
+  public isAiSpeaking: boolean = false;
+  public isAiThinking: boolean = false;
+  public connectionStatus = signal<string>('Ready to start');
   public statusColor: 'info' | 'success' | 'danger' | 'warn' | 'secondary' | 'contrast' | undefined = 'info';
   
   constructor(private core: Core, private http: HttpClient) {}
@@ -38,7 +39,7 @@ export class Home implements OnInit, OnDestroy {
       this.localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
     } catch (err) {
       console.error("Could not access camera", err);
-      this.connectionStatus = "Camera Error";
+      this.connectionStatus.set("Camera Error");
       this.statusColor = 'danger';
     }
   }
@@ -48,7 +49,7 @@ export class Home implements OnInit, OnDestroy {
    */
   async startInterview() {
     this.interviewActive = true;
-    this.connectionStatus = 'Connecting to AI...';
+    this.connectionStatus.set('Connecting to AI...');
     this.statusColor = 'warn';
 
     this.pc = new RTCPeerConnection({
@@ -86,14 +87,14 @@ export class Home implements OnInit, OnDestroy {
         const remoteDesc = new RTCSessionDescription(answer);
         await this.pc!.setRemoteDescription(remoteDesc);
         
-        this.connectionStatus = 'Live - Interview in Progress';
+        this.connectionStatus.set('Live - Interview in Progress');
         this.statusColor = 'success';
         console.log("Handshake Complete!");
       },
       error: (err) => {
         console.error("Handshake failed", err);
         this.endInterview();
-        this.connectionStatus = 'Connection Failed';
+        this.connectionStatus.set('Connection Failed');
         this.statusColor = 'danger';
       }
     });
@@ -105,7 +106,7 @@ export class Home implements OnInit, OnDestroy {
   endInterview() {
     this.interviewActive = false;
     this.aiVideoActive = false;
-    this.connectionStatus = 'Session Ended';
+    this.connectionStatus.set('Session Ended');
     this.statusColor = 'info';
 
     if (this.pc) {
