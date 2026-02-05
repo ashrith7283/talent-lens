@@ -2,3 +2,7 @@ fastapi
 uvicorn
 aiortc
 python-multipart
+deepgram-sdk
+av
+python-dotenv
+numpy
