@@ -3,10 +3,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from aiortc import RTCPeerConnection, RTCSessionDescription, MediaStreamTrack
 import asyncio
 import os
-import numpy as np
+import av  # Crucial for resampling
 from dotenv import load_dotenv
-from deepgram import DeepgramClient
-from deepgram.core.events import EventType
+from deepgram import DeepgramClient, LiveOptions
+from deepgram.clients.live.v1 import LiveTranscriptionEvents
 
 # Load environment variables
 load_dotenv()
@@ -29,57 +29,64 @@ pcs = set()
 DEEPGRAM_API_KEY = os.getenv("DEEPGRAM_API_KEY")
 
 async def transcribe_audio(track):
-    # 1. Initialize the client
     dg_client = DeepgramClient(api_key=DEEPGRAM_API_KEY)
-
+    
+    # Standard v3 syntax for Live connection
+    dg_connection = dg_client.listen.live.v("1")
+    
     try:
-        # 2. Setup the connection using v1.connect()
-        with dg_client.listen.v1.connect(
+        options = LiveOptions(
             model="nova-2",
             language="en-US",
             smart_format=True,
-            encoding="linear16",  # Common for raw PCM
-            sample_rate=48000,    # WebRTC standard
-            channels=1,           # Mono audio
-        ) as connection:
+            # We'll force 16kHz Mono S16 for the best performance
+            encoding="linear16",
+            channels=1,
+            sample_rate=16000,
+            interim_results=True,  # Set to True to see text as you speak
+        )
+
+        # 3. Enhanced Transcript Event Handler
+        def on_message(self, result, **kwargs):
+            sentence = result.channel.alternatives[0].transcript
+            if not sentence:
+                return
             
-            # 3. Define the message handler
-            def on_message(result):
-                channel = getattr(result, "channel", None)
-                if channel and hasattr(channel, "alternatives"):
-                    transcript = channel.alternatives[0].transcript
-                    if transcript:
-                        print(f"User: {transcript}")
+            # Deepgram sends interim results (is_final=False) and final results (is_final=True)
+            if result.is_final:
+                print(f"User (Final): {sentence}")
+            else:
+                print(f"User (Interim): {sentence}")
 
-            def on_error(error):
-                print(f"Deepgram Error Event: {error}")
+        dg_connection.on(LiveTranscriptionEvents.Transcript, on_message)
 
-            # Register the event handlers
-            connection.on(EventType.MESSAGE, on_message)
-            connection.on(EventType.ERROR, on_error)
+        if not dg_connection.start(options):
+            print("Failed to start Deepgram connection")
+            return
 
-            # 4. Start listening
-            connection.start_listening()
+        # Setup Resampler: Convert whatever WebRTC gives us to 16kHz Mono S16
+        resampler = av.AudioResampler(
+            format='s16',
+            layout='mono',
+            rate=16000
+        )
 
-            # 5. Stream audio frames
-            while True:
-                frame = await track.recv()
-                # Convert to 16-bit PCM (Linear16) for Deepgram
-                # Get numpy array and ensure it's in the right format
-                audio_array = frame.to_ndarray()
-                
-                # Flatten to mono if stereo (take first channel)
-                if len(audio_array.shape) > 1:
-                    audio_array = audio_array[0]
-                
-                # Convert float32 to int16 for linear16 encoding
-                audio_data = (audio_array * 32767).astype(np.int16).tobytes()
-                
-                # Send to Deepgram
-                connection.send_media(audio_data)
+        while True:
+            # Get frame from WebRTC
+            frame = await track.recv()
+            
+            # Resample frame to the format Deepgram expects
+            resampled_frames = resampler.resample(frame)
+            
+            for f in resampled_frames:
+                # Send the raw 16-bit PCM bytes
+                dg_connection.send(f.to_ndarray().tobytes())
 
     except Exception as e:
         print(f"Deepgram Error: {e}")
+    finally:
+        if dg_connection:
+            dg_connection.finish()
 
 
 @app.post("/offer")
