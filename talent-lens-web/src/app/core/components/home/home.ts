@@ -43,7 +43,17 @@ export class Home implements OnInit, OnDestroy {
 
   async ngOnInit() {
     try {
-      this.localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      // Request audio with specific constraints for better STT compatibility
+      this.localStream = await navigator.mediaDevices.getUserMedia({ 
+        video: true, 
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+          sampleRate: 48000,  // Standard WebRTC sample rate
+          channelCount: 1     // Mono audio for STT
+        } 
+      });
     } catch (err) {
       this.updateStatus("Camera Error", 'danger', err);
     }
