@@ -55,8 +55,6 @@ async def transcribe_audio(track):
             # Deepgram sends interim results (is_final=False) and final results (is_final=True)
             if result.is_final:
                 print(f"User (Final): {sentence}")
-            else:
-                print(f"User (Interim): {sentence}")
 
         dg_connection.on(LiveTranscriptionEvents.Transcript, on_message)
 
@@ -65,22 +63,29 @@ async def transcribe_audio(track):
             return
 
         # Setup Resampler: Convert whatever WebRTC gives us to 16kHz Mono S16
-        resampler = av.AudioResampler(
-            format='s16',
-            layout='mono',
-            rate=16000
-        )
+        # WebRTC typically sends 48kHz stereo, we convert to 16kHz mono
+        resampler = None
 
         while True:
             # Get frame from WebRTC
             frame = await track.recv()
+            
+            # Initialize resampler on first frame (to get correct input format)
+            if resampler is None:
+                resampler = av.AudioResampler(
+                    format='s16',
+                    layout='mono',
+                    rate=16000
+                )
+                print(f"Audio input: {frame.sample_rate}Hz, {frame.layout.name}, format={frame.format.name}")
             
             # Resample frame to the format Deepgram expects
             resampled_frames = resampler.resample(frame)
             
             for f in resampled_frames:
                 # Send the raw 16-bit PCM bytes
-                dg_connection.send(f.to_ndarray().tobytes())
+                audio_bytes = f.to_ndarray().tobytes()
+                dg_connection.send(audio_bytes)
 
     except Exception as e:
         print(f"Deepgram Error: {e}")
