@@ -1,28 +1,44 @@
 <div class="interview-container">
   <p-card header="Live Interview Session">
     <div class="status-section">
-      <small>Connection Status:</small>
-      <p-tag [value]="connectionStatus()" [severity]="statusColor()"></p-tag>
+      <div class="status-row">
+        <small>Connection Status:</small>
+        <p-tag [value]="connectionStatus()" [severity]="statusColor()"></p-tag>
+      </div>
+      
+      @if (interviewActive()) {
+        <div class="progress-row">
+          <small>Question Progress:</small>
+          <p-tag 
+            [value]="'Question ' + currentQuestion() + ' of ' + maxQuestions()" 
+            severity="info"
+          ></p-tag>
+        </div>
+      }
     </div>
 
     <div class="video-grid">
-      <div class="video-box">
-        @if (!aiVideoActive()) {
-          <div class="orb-container">
-            <div class="orb" [class.speaking]="isAiSpeaking()">
-              <div class="inner-orb"></div>
-              <div class="ring"></div>
-              <div class="ring"></div>
-              <div class="ring"></div>
-            </div>
+      <div class="video-box ai-box">
+        <div class="orb-container">
+          <div class="orb" [class.speaking]="isAiSpeaking()">
+            <div class="inner-orb"></div>
+            <div class="ring"></div>
+            <div class="ring"></div>
+            <div class="ring"></div>
           </div>
-        }
+        </div>
         <div class="status-overlay">
           <p-badge
             [value]="isAiSpeaking() ? 'AI SPEAKING...' : 'AI LISTENING'"
             [severity]="isAiSpeaking() ? 'info' : 'warn'"
           ></p-badge>
         </div>
+        
+        @if (aiMessage()) {
+          <div class="ai-message">
+            <p>{{ aiMessage() }}</p>
+          </div>
+        }
       </div>
 
       <div class="video-box">
@@ -30,6 +46,12 @@
         <div class="status-overlay">
           <p-badge value="YOU (CANDIDATE)" severity="success"></p-badge>
         </div>
+        
+        @if (userTranscript()) {
+          <div class="user-transcript">
+            <p>{{ userTranscript() }}</p>
+          </div>
+        }
       </div>
     </div>
 

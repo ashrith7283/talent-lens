@@ -6,3 +6,4 @@ deepgram-sdk
 av
 python-dotenv
 numpy
+openai

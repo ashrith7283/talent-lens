@@ -1,10 +1,11 @@
-import { Component, ElementRef, OnInit, ViewChild, OnDestroy, signal } from '@angular/core';
+import { Component, OnInit, OnDestroy, ViewChild, ElementRef, signal } from '@angular/core';
 import { ButtonModule } from 'primeng/button';
-import { Core } from '../../services/core';
 import { CommonModule } from '@angular/common';
 import { CardModule } from 'primeng/card';
 import { TagModule } from 'primeng/tag';
 import { BadgeModule } from 'primeng/badge';
+import { Core, InterviewMessage } from '../../services/core';
+import { Subscription } from 'rxjs';
 
 @Component({
   selector: 'app-home',
@@ -23,12 +24,15 @@ export class Home implements OnInit, OnDestroy {
   public isAiSpeaking = signal<boolean>(false);
   public connectionStatus = signal<string>('Ready to start');
   public statusColor = signal<'info' | 'success' | 'danger' | 'warn' | 'secondary' | 'contrast'>('info');
+  public currentQuestion = signal<number>(0);
+  public maxQuestions = signal<number>(3);
+  public aiMessage = signal<string>('');
+  public userTranscript = signal<string>('');
+  
+  private subscriptions: Subscription[] = [];
   
   constructor(private core: Core) {}
 
-  /**
-   * Update connection status and color
-   */
   private updateStatus(
     message: string, 
     color: 'info' | 'success' | 'danger' | 'warn' | 'secondary' | 'contrast',
@@ -43,77 +47,80 @@ export class Home implements OnInit, OnDestroy {
 
   async ngOnInit() {
     try {
-      // Request audio with specific constraints for better STT compatibility
       this.localStream = await navigator.mediaDevices.getUserMedia({ 
         video: true, 
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-          sampleRate: 48000,  // Standard WebRTC sample rate
-          channelCount: 1     // Mono audio for STT
-        } 
+        audio: true 
       });
     } catch (err) {
-      this.updateStatus("Camera Error", 'danger', err);
+      this.updateStatus('Failed to access camera/microphone', 'danger', err);
+    }
+
+    // Subscribe to interview messages
+    this.subscriptions.push(
+      this.core.messages$.subscribe((message: InterviewMessage) => {
+        this.handleMessage(message);
+      })
+    );
+
+    // Subscribe to AI speaking state
+    this.subscriptions.push(
+      this.core.isAiSpeaking$.subscribe((speaking: boolean) => {
+        this.isAiSpeaking.set(speaking);
+      })
+    );
+  }
+
+  private handleMessage(message: InterviewMessage): void {
+    switch (message.type) {
+      case 'audio':
+        this.aiMessage.set(message.text || '');
+        this.currentQuestion.update(q => Math.min(q + 1, this.maxQuestions()));
+        break;
+      case 'transcript':
+        if (message.speaker === 'user') {
+          this.userTranscript.set(message.text || '');
+        }
+        break;
+      case 'complete':
+        this.updateStatus('Interview Complete!', 'success');
+        this.aiMessage.set(message.message || 'Interview completed!');
+        break;
     }
   }
 
-  /**
-   * Initiates the WebRTC handshake with Python FastAPI
-   */
   async startInterview() {
     this.interviewActive.set(true);
-    this.updateStatus('Connecting to AI...', 'warn');
+    this.updateStatus('Connecting to AI Interviewer...', 'warn');
 
     if (!this.localStream) {
-      this.updateStatus('Stream Error', 'danger', 'Local stream not available');
-      this.interviewActive.set(false);
+      this.updateStatus('No media stream available', 'danger');
       return;
     }
 
     try {
-      // Initialize peer connection
-      this.core.initializePeerConnection(this.localStream);
-
-      // Create offer
-      const offer = await this.core.createOffer();
-      if (!offer) {
-        throw new Error('Failed to create offer');
-      }
-
-      // Send offer to server and handle answer
-      this.core.sendOfferToServer(offer).subscribe({
-        next: async (answer) => {
-          await this.core.setRemoteDescription(answer);
-          
-          this.updateStatus('Live - Interview in Progress', 'success');
-          console.log("Handshake Complete!");
-        },
-        error: (err) => {
-          this.endInterview();
-          this.updateStatus('Connection Failed', 'danger', err);
-        }
-      });
+      await this.core.createPeerConnection(this.localStream);
+      this.updateStatus('Interview in progress', 'success');
+      this.currentQuestion.set(0);
     } catch (err) {
-      this.endInterview();
-      this.updateStatus('Connection Failed', 'danger', err);
+      this.updateStatus('Failed to connect', 'danger', err);
+      this.interviewActive.set(false);
     }
   }
 
-  /**
-   * Clean up the connection and stop the tracks
-   */
-  endInterview() {
+  async endInterview() {
     this.interviewActive.set(false);
     this.aiVideoActive.set(false);
     this.updateStatus('Session Ended', 'info');
+    this.currentQuestion.set(0);
+    this.aiMessage.set('');
+    this.userTranscript.set('');
 
-    this.core.closePeerConnection();
+    await this.core.endInterview();
     this.localStream?.getTracks().forEach(t => t.stop());
   }
 
   ngOnDestroy() {
+    this.subscriptions.forEach(s => s.unsubscribe());
     this.endInterview();
   }
 }

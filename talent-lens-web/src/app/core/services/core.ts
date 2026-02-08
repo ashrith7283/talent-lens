@@ -1,14 +1,34 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, Subject } from 'rxjs';
 import { environment } from '../../../environments/environment';
+
+export interface InterviewMessage {
+  type: 'audio' | 'transcript' | 'complete';
+  text?: string;
+  audio?: string;
+  speaker?: string;
+  message?: string;
+  format?: string;
+  sampleRate?: number;
+  channels?: number;
+}
 
 @Injectable({
   providedIn: 'root',
 })
 export class Core {
   private pc: RTCPeerConnection | null = null;
+  private ws: WebSocket | null = null;
   private readonly WEBRTC_SERVER_URL = 'http://localhost:8000';
+  private readonly WS_SERVER_URL = 'ws://localhost:8000';
+  private sessionId: string | null = null;
+  private audioContext: AudioContext | null = null;
+  private localStream: MediaStream | null = null;  // Store reference to local stream
+
+  // Observable for interview messages
+  public messages$ = new Subject<InterviewMessage>();
+  public isAiSpeaking$ = new Subject<boolean>();
 
   constructor(private http: HttpClient) {}
 
@@ -20,6 +40,8 @@ export class Core {
    * Initialize WebRTC peer connection
    */
   initializePeerConnection(localStream: MediaStream): RTCPeerConnection {
+    this.localStream = localStream;  // Store reference
+    
     this.pc = new RTCPeerConnection({
       iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
     });
@@ -62,16 +84,6 @@ export class Core {
   }
 
   /**
-   * Send offer to server and get answer
-   */
-  sendOfferToServer(offer: RTCSessionDescriptionInit): Observable<RTCSessionDescriptionInit> {
-    return this.http.post<RTCSessionDescriptionInit>(`${this.WEBRTC_SERVER_URL}/offer`, {
-      sdp: offer.sdp,
-      type: offer.type
-    });
-  }
-
-  /**
    * Set remote description from server answer
    */
   async setRemoteDescription(answer: RTCSessionDescriptionInit): Promise<void> {
@@ -85,12 +97,112 @@ export class Core {
   }
 
   /**
+   * Mute/unmute the microphone
+   */
+  private setMicrophoneMuted(muted: boolean): void {
+    if (this.localStream) {
+      const audioTracks = this.localStream.getAudioTracks();
+      audioTracks.forEach(track => {
+        track.enabled = !muted;
+      });
+      console.log(`Microphone ${muted ? 'muted' : 'unmuted'}`);
+    }
+  }
+
+  /**
+   * Connect WebSocket for audio/message communication
+   */
+  private connectWebSocket(sessionId: string): void {
+    this.ws = new WebSocket(`${this.WS_SERVER_URL}/ws/${sessionId}`);
+    
+    this.ws.onopen = () => {
+      console.log('WebSocket connected');
+    };
+
+    this.ws.onmessage = async (event) => {
+      const data: InterviewMessage = JSON.parse(event.data);
+      console.log('Received message:', data.type);
+      
+      this.messages$.next(data);
+
+      if (data.type === 'audio' && data.audio) {
+        // Mute mic before playing AI audio
+        this.setMicrophoneMuted(true);
+        this.isAiSpeaking$.next(true);
+        
+        await this.playAudio(data.audio, data.sampleRate || 24000);
+        
+        // Wait a moment for any echo to dissipate
+        await new Promise(resolve => setTimeout(resolve, 300));
+        
+        // Unmute mic after audio finishes
+        this.setMicrophoneMuted(false);
+        this.isAiSpeaking$.next(false);
+      }
+    };
+
+    this.ws.onerror = (error) => {
+      console.error('WebSocket error:', error);
+    };
+
+    this.ws.onclose = () => {
+      console.log('WebSocket closed');
+    };
+  }
+
+  /**
+   * Play base64 encoded PCM audio
+   */
+  private async playAudio(base64Audio: string, sampleRate: number): Promise<void> {
+    if (!this.audioContext) {
+      this.audioContext = new AudioContext();
+    }
+
+    // Decode base64 to ArrayBuffer
+    const binaryString = atob(base64Audio);
+    const len = binaryString.length;
+    const bytes = new Uint8Array(len);
+    for (let i = 0; i < len; i++) {
+      bytes[i] = binaryString.charCodeAt(i);
+    }
+
+    // Convert PCM to Float32
+    const int16Array = new Int16Array(bytes.buffer);
+    const float32Array = new Float32Array(int16Array.length);
+    for (let i = 0; i < int16Array.length; i++) {
+      float32Array[i] = int16Array[i] / 32768.0;
+    }
+
+    // Create AudioBuffer
+    const audioBuffer = this.audioContext.createBuffer(1, float32Array.length, sampleRate);
+    audioBuffer.getChannelData(0).set(float32Array);
+
+    // Play the audio
+    const source = this.audioContext.createBufferSource();
+    source.buffer = audioBuffer;
+    source.connect(this.audioContext.destination);
+    
+    return new Promise((resolve) => {
+      source.onended = () => resolve();
+      source.start();
+    });
+  }
+
+  /**
    * Close peer connection
    */
   closePeerConnection(): void {
     if (this.pc) {
       this.pc.close();
       this.pc = null;
+    }
+    if (this.ws) {
+      this.ws.close();
+      this.ws = null;
+    }
+    if (this.audioContext) {
+      this.audioContext.close();
+      this.audioContext = null;
     }
   }
 
@@ -99,5 +211,54 @@ export class Core {
    */
   getPeerConnection(): RTCPeerConnection | null {
     return this.pc;
+  }
+
+  /**
+   * Create peer connection and send offer to server
+   */
+  async createPeerConnection(stream: MediaStream): Promise<RTCSessionDescription> {
+    this.initializePeerConnection(stream);
+
+    const offer = await this.createOffer();
+
+    if (!this.pc || !this.pc.localDescription) {
+      throw new Error('Peer connection not initialized');
+    }
+
+    const response = await fetch(`${this.WEBRTC_SERVER_URL}/offer`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sdp: this.pc.localDescription.sdp,
+        type: this.pc.localDescription.type,
+      }),
+    });
+
+    const answer = await response.json();
+    this.sessionId = answer.sessionId;
+
+    // Connect WebSocket for audio communication
+    if (this.sessionId) {
+      this.connectWebSocket(this.sessionId);
+    }
+
+    await this.setRemoteDescription(answer);
+
+    return answer;
+  }
+
+  /**
+   * End the interview and close connections
+   */
+  async endInterview(): Promise<void> {
+    if (this.sessionId) {
+      await fetch(`${this.WEBRTC_SERVER_URL}/end-interview`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: this.sessionId }),
+      });
+      this.sessionId = null;
+    }
+    this.closePeerConnection();
   }
 }
