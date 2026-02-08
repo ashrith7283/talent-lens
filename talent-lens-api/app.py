@@ -17,7 +17,7 @@ class InterviewState:
                 "You are a senior Angular Technical Interviewer. "
                 "Ask 3 technical questions one by one. After the user answers, "
                 "provide brief constructive feedback and move to the next question. "
-                "Keep responses concise (2-3 sentences max). "
+                "Keep responses concise (only one sentence max users answer its correct or not) "
                 "After 3 questions, say 'The interview is complete, thank you for your time!' and stop."
             )}
         ]
