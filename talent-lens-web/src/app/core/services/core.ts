@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, Subject } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { v4 as uuidv4 } from 'uuid';
 
 export interface InterviewMessage {
   type: 'audio' | 'transcript' | 'complete';
@@ -151,6 +152,18 @@ export class Core {
   }
 
   /**
+   * Start the interview (send command to server)
+   */
+  startInterview(): void {
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+      this.ws.send(JSON.stringify({ type: 'start_interview' }));
+      console.log('Sent start interview command');
+    } else {
+      console.error('WebSocket not connected');
+    }
+  }
+
+  /**
    * Play base64 encoded PCM audio
    */
   private async playAudio(base64Audio: string, sampleRate: number): Promise<void> {
@@ -217,6 +230,9 @@ export class Core {
    * Create peer connection and send offer to server
    */
   async createPeerConnection(stream: MediaStream): Promise<RTCSessionDescription> {
+    // Generate session ID before creating offer
+    this.sessionId = uuidv4();
+    
     this.initializePeerConnection(stream);
 
     const offer = await this.createOffer();
@@ -231,11 +247,11 @@ export class Core {
       body: JSON.stringify({
         sdp: this.pc.localDescription.sdp,
         type: this.pc.localDescription.type,
+        sessionId: this.sessionId,  // Include sessionId in request
       }),
     });
 
     const answer = await response.json();
-    this.sessionId = answer.sessionId;
 
     // Connect WebSocket for audio communication
     if (this.sessionId) {
