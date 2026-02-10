@@ -1,14 +1,21 @@
 <div class="interview-container">
-  <p-card header="Live Interview Session">
+  <p-card header="Live Interview Session" class="shadow-3" >
+    <ng-template pTemplate="header">
+      <div style="padding: 1.5rem; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; text-align: center; border-radius: 12px 12px 0 0;">
+        <h2 style="margin: 0; font-size: 1.5rem; font-weight: 700;">AI Technical Interview</h2>
+        <p style="margin: 0.5rem 0 0 0; font-size: 0.9rem; opacity: 0.9;">Angular & Web Technologies</p>
+      </div>
+    </ng-template>
+
     <div class="status-section">
       <div class="status-row">
-        <small>Connection Status:</small>
+        <small>🔌 Connection Status</small>
         <p-tag [value]="connectionStatus()" [severity]="statusColor()"></p-tag>
       </div>
       
       @if (interviewActive()) {
         <div class="progress-row">
-          <small>Question Progress:</small>
+          <small>📋 Question Progress</small>
           <p-tag 
             [value]="'Question ' + currentQuestion() + ' of ' + maxQuestions()" 
             severity="info"
@@ -27,11 +34,10 @@
             <div class="ring"></div>
           </div>
         </div>
-        <div class="status-overlay">
-          <p-badge
-            [value]="isAiSpeaking() ? 'AI SPEAKING...' : 'AI LISTENING'"
-            [severity]="isAiSpeaking() ? 'info' : 'warn'"
-          ></p-badge>
+        <div class="status-overlay">        <p-badge
+          [value]="isAiSpeaking() ? '🎤 AI SPEAKING' : '👂 LISTENING'"
+          [severity]="isAiSpeaking() ? 'info' : 'warn'"
+        ></p-badge>
         </div>
         
         @if (aiMessage()) {
@@ -44,7 +50,7 @@
       <div class="video-box">
         <video #localVideo [srcObject]="localStream" autoplay playsinline muted></video>
         <div class="status-overlay">
-          <p-badge value="YOU (CANDIDATE)" severity="success"></p-badge>
+          <p-badge value="👤 YOU (CANDIDATE)" severity="success"></p-badge>
         </div>
         
         @if (userTranscript()) {
@@ -62,7 +68,7 @@
           icon="pi pi-play"
           (onClick)="startInterview()"
           [disabled]="interviewActive()"
-          styleClass="p-button-success"
+          styleClass="p-button-success p-button-lg"
         ></p-button>
 
         <p-button
@@ -70,7 +76,7 @@
           icon="pi pi-power-off"
           (onClick)="endInterview()"
           [disabled]="!interviewActive()"
-          styleClass="p-button-danger"
+          styleClass="p-button-danger p-button-lg"
         ></p-button>
       </div>
     </ng-template>

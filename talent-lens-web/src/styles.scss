@@ -1,1 +1,58 @@
 @import 'primeflex/primeflex.css';
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  background: linear-gradient(135deg, #f0f4ff 0%, #e8f1ff 100%);
+  min-height: 100vh;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+// Light theme overrides for PrimeNG components
+::ng-deep {
+  .p-card {
+    background: #ffffff !important;
+    border: 1px solid #e0e7ff !important;
+
+    .p-card-header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
+    }
+
+    .p-card-body {
+      background: #ffffff !important;
+    }
+
+    .p-card-footer {
+      background: #f5f7ff !important;
+      border-top: 1px solid #e0e7ff !important;
+    }
+  }
+
+  .p-tag {
+    background: #e0e7ff !important;
+    color: #4f46e5 !important;
+    border: 1px solid #c7d2fe !important;
+
+    &.p-tag-success {
+      background: #dbeafe !important;
+      color: #0369a1 !important;
+    }
+
+    &.p-tag-info {
+      background: #e0e7ff !important;
+      color: #4f46e5 !important;
+    }
+
+    &.p-tag-warn {
+      background: #fef3c7 !important;
+      color: #d97706 !important;
+    }
+
+    &.p-tag-danger {
+      background: #fee2e2 !important;
+      color: #dc2626 !important;
+    }
+  }
+}
