@@ -6,13 +6,13 @@ Real-time AI-powered interview platform with WebRTC and voice interaction.
 
 ```bash
 # Install dependencies
-pip install -r requirements.txt
+uv pip install -r requirements.txt
 
 # Set up environment variables
 cp .env.example .env  # Add your API keys
 
 # Run the server
-uvicorn main:app --reload --host 0.0.0.0 --port 8000
+uv run uvicorn main:app --reload
 ```
 
 ## 📁 Project Structure
