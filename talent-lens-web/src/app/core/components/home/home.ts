@@ -18,12 +18,15 @@ export class Home implements OnInit, OnDestroy {
   @ViewChild('localVideo') localVideo!: ElementRef;
 
   public localStream: MediaStream | null = null;
+
+  //status indicators
+  public connectionStatus = signal<string>('Ready to start');
+  public statusColor = signal<'info' | 'success' | 'danger' | 'warn' | 'secondary' | 'contrast'>('info');
   
   public interviewActive = signal<boolean>(false);
   public aiVideoActive = signal<boolean>(false);
   public isAiSpeaking = signal<boolean>(false);
-  public connectionStatus = signal<string>('Ready to start');
-  public statusColor = signal<'info' | 'success' | 'danger' | 'warn' | 'secondary' | 'contrast'>('info');
+
   public currentQuestion = signal<number>(0);
   public maxQuestions = signal<number>(3);
   public aiMessage = signal<string>('');
@@ -32,18 +35,6 @@ export class Home implements OnInit, OnDestroy {
   private subscriptions: Subscription[] = [];
   
   constructor(private core: Core) {}
-
-  private updateStatus(
-    message: string, 
-    color: 'info' | 'success' | 'danger' | 'warn' | 'secondary' | 'contrast',
-    error?: any
-  ) {
-    if (error) {
-      console.error(message, error);
-    }
-    this.connectionStatus.set(message);
-    this.statusColor.set(color);
-  }
 
   async ngOnInit() {
     try {
@@ -68,6 +59,11 @@ export class Home implements OnInit, OnDestroy {
         this.isAiSpeaking.set(speaking);
       })
     );
+  }
+
+  ngOnDestroy() {
+    this.subscriptions.forEach(s => s.unsubscribe());
+    this.endInterview();
   }
 
   private handleMessage(message: InterviewMessage): void {
@@ -126,8 +122,15 @@ export class Home implements OnInit, OnDestroy {
     this.localStream?.getTracks().forEach(t => t.stop());
   }
 
-  ngOnDestroy() {
-    this.subscriptions.forEach(s => s.unsubscribe());
-    this.endInterview();
+    private updateStatus(
+    message: string, 
+    color: 'info' | 'success' | 'danger' | 'warn' | 'secondary' | 'contrast',
+    error?: any
+  ) {
+    if (error) {
+      console.error(message, error);
+    }
+    this.connectionStatus.set(message);
+    this.statusColor.set(color);
   }
 }

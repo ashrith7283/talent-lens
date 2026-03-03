@@ -37,7 +37,7 @@ class InterviewController:
         """Set the main event loop for async operations."""
         self.main_loop = loop
     
-    def set_websocket(self, websocket: WebSocket):
+    def set_websocket(self, websocket: WebSocket | None):
         """Set the WebSocket connection for this session."""
         self.websocket = websocket
         

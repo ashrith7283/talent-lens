@@ -12,7 +12,7 @@ uv pip install -r requirements.txt
 cp .env.example .env  # Add your API keys
 
 # Run the server
-uv run uvicorn main:app --reload
+uv run uvicorn main:app --reload --host 0.0.0.0 --port 8001
 ```
 
 ## 📁 Project Structure

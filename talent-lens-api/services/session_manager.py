@@ -36,6 +36,15 @@ class SessionManager:
         self.websockets[session_id] = websocket
         if session_id in self.controllers:
             self.controllers[session_id].set_websocket(websocket)
+
+    def remove_websocket(self, session_id: str):
+        """Remove WebSocket connection from a session."""
+        if session_id in self.websockets:
+            del self.websockets[session_id]
+
+        controller = self.controllers.get(session_id)
+        if controller:
+            controller.set_websocket(None)
     
     def get_controller(self, session_id: str) -> InterviewController | None:
         """Get the controller for a session."""

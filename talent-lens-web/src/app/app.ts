@@ -9,21 +9,7 @@ import { MenubarModule } from 'primeng/menubar';
   templateUrl: './app.html',
   styleUrl: './app.scss'
 })
-export class App implements OnInit{
+export class App {
 items: MenuItem[] | undefined;
 
-    ngOnInit() {
-        /*this.items = [
-            {
-                label: 'Home',
-                icon: 'pi pi-home',
-                routerLink: ['/home']
-            },
-            {
-                label: 'About',
-                icon: 'pi pi-contact',
-                routerLink: ['/about']
-            }
-        ];*/
-    }
-  }
+}

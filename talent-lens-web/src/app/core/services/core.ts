@@ -21,8 +21,8 @@ export interface InterviewMessage {
 export class Core {
   private pc: RTCPeerConnection | null = null;
   private ws: WebSocket | null = null;
-  private readonly WEBRTC_SERVER_URL = 'http://localhost:8000';
-  private readonly WS_SERVER_URL = 'ws://localhost:8000';
+  private readonly WEBRTC_SERVER_URL = 'http://localhost:8001';
+  private readonly WS_SERVER_URL = 'ws://localhost:8001';
   private sessionId: string | null = null;
   private audioContext: AudioContext | null = null;
   private localStream: MediaStream | null = null;  // Store reference to local stream
