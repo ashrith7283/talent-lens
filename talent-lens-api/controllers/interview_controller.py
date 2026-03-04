@@ -22,6 +22,7 @@ class InterviewController:
         self.speech_cooldown = False
         self.last_transcript_time = None
         self.silence_timeout_task = None
+        self.silence_timeout_seconds = 4.5
         self.main_loop = None  # Store main event loop reference
         
         # Initialize transcription service
@@ -97,7 +98,7 @@ class InterviewController:
     async def _silence_timeout(self):
         """Wait 2 seconds of silence, then process the user's complete response."""
         try:
-            await asyncio.sleep(2.0)
+            await asyncio.sleep(self.silence_timeout_seconds)
             
             # If we reach here, user has been silent for 2 seconds
             if not self.is_ai_speaking and not self.speech_cooldown and not self.interview.is_complete:
@@ -105,23 +106,11 @@ class InterviewController:
                 full_transcript = self.transcription_service.get_buffered_transcript()
                 
                 if full_transcript:
-                    print(f"[{self.session_id}] Processing complete response: {full_transcript}")
+                    self.silence_timeout_task = None
                     await self.on_user_speech(full_transcript)
                 else:
-                    print(f"[{self.session_id}] No user response detected, asking next question")
-                    # Only ask next question if not complete
-                    if not self.interview.is_complete and self.interview.question_count < self.interview.max_questions:
-                        ai_response = await self.interview.get_next_question()
-                        print(f"[{self.session_id}] AI: {ai_response}")
-                        await self.speak(ai_response)
-                    elif self.interview.question_count >= self.interview.max_questions:
-                        self.interview.is_complete = True
-                        print(f"[{self.session_id}] Interview completed!")
-                        if self.websocket:
-                            await self.websocket.send_json({
-                                "type": "complete",
-                                "message": "Interview completed!"
-                            })
+                    self.silence_timeout_task = None
+                    self._reset_silence_timeout()
         except asyncio.CancelledError:
             # Timeout was cancelled (user is still speaking)
             pass
@@ -129,7 +118,8 @@ class InterviewController:
     async def on_user_speech(self, transcript: str):
         """Handle transcribed user speech."""
         # Cancel silence timeout since user is speaking
-        if self.silence_timeout_task:
+        current_task = asyncio.current_task()
+        if self.silence_timeout_task and self.silence_timeout_task is not current_task:
             self.silence_timeout_task.cancel()
         
         # Check both speaking and cooldown
@@ -140,7 +130,7 @@ class InterviewController:
         if self.interview.is_complete:
             return
             
-        print(f"[{self.session_id}] User: {transcript}")
+        print(f"[{self.session_id}] User final response: {transcript}")
         
         # Send transcript to frontend
         if self.websocket:
@@ -187,8 +177,13 @@ class InterviewController:
     
     async def handle_transcript(self, transcript: str):
         """Handle incoming transcription from Deepgram."""
-        print(f"[{self.session_id}] Transcript chunk received: {transcript}")
-        # Don't call on_user_speech here - wait for silence timeout to collect full response
+        if not transcript.strip():
+            return
+
+        if self.is_ai_speaking or self.speech_cooldown or self.interview.is_complete:
+            return
+
+        self._reset_silence_timeout()
     
     def create_audio_track(self) -> MediaStreamTrack:
         """Create an audio track for AI responses."""

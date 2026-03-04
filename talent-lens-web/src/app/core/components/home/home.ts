@@ -40,8 +40,24 @@ export class Home implements OnInit, OnDestroy {
     try {
       this.localStream = await navigator.mediaDevices.getUserMedia({ 
         video: true, 
-        audio: true 
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+          channelCount: 1,
+          sampleRate: 16000
+        }
       });
+
+      const audioTrack = this.localStream.getAudioTracks()[0];
+      if (audioTrack) {
+        await audioTrack.applyConstraints({
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+          channelCount: 1
+        });
+      }
     } catch (err) {
       this.updateStatus('Failed to access camera/microphone', 'danger', err);
     }
