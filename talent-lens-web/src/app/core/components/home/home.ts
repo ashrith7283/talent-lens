@@ -31,6 +31,7 @@ export class Home implements OnInit, OnDestroy {
   public maxQuestions = signal<number>(3);
   public aiMessage = signal<string>('');
   public userTranscript = signal<string>('');
+  public interviewReport = signal<InterviewMessage | null>(null);
   
   private subscriptions: Subscription[] = [];
   
@@ -93,6 +94,12 @@ export class Home implements OnInit, OnDestroy {
           this.userTranscript.set(message.text || '');
         }
         break;
+      case 'evaluation':
+        // score available as message.score if needed for future UI
+        break;
+      case 'report':
+        this.interviewReport.set(message);
+        break;
       case 'complete':
         this.updateStatus('Interview Complete!', 'success');
         this.aiMessage.set(message.message || 'Interview completed!');
@@ -133,6 +140,7 @@ export class Home implements OnInit, OnDestroy {
     this.currentQuestion.set(0);
     this.aiMessage.set('');
     this.userTranscript.set('');
+    this.interviewReport.set(null);
 
     await this.core.endInterview();
     this.localStream?.getTracks().forEach(t => t.stop());

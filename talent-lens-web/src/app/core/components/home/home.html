@@ -61,6 +61,33 @@
       </div>
     </div>
 
+    @if (interviewReport()) {
+      <div class="report-card">
+        <div class="report-header">
+          <h3>Interview Report</h3>
+          <div class="score-circle">
+            {{ interviewReport()!.overall_score?.toFixed(1) }} <span>/ 10</span>
+          </div>
+        </div>
+        <div class="report-section">
+          <h4>Strengths</h4>
+          <ul>
+            @for (s of interviewReport()!.strengths || []; track s) {
+              <li>{{ s }}</li>
+            }
+          </ul>
+        </div>
+        <div class="report-section">
+          <h4>Areas to Improve</h4>
+          <ul>
+            @for (a of interviewReport()!.areas_to_improve || []; track a) {
+              <li>{{ a }}</li>
+            }
+          </ul>
+        </div>
+      </div>
+    }
+
     <ng-template pTemplate="footer">
       <div class="footer-controls">
         <p-button

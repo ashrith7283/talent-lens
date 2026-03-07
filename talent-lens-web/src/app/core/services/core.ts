@@ -5,7 +5,7 @@ import { environment } from '../../../environments/environment';
 import { v4 as uuidv4 } from 'uuid';
 
 export interface InterviewMessage {
-  type: 'audio' | 'transcript' | 'complete';
+  type: 'audio' | 'transcript' | 'evaluation' | 'report' | 'complete';
   text?: string;
   audio?: string;
   speaker?: string;
@@ -13,6 +13,13 @@ export interface InterviewMessage {
   format?: string;
   sampleRate?: number;
   channels?: number;
+  // evaluation additions
+  score?: number;
+  feedback?: string;
+  // report fields
+  overall_score?: number;
+  strengths?: string[];
+  areas_to_improve?: string[];
 }
 
 @Injectable({
