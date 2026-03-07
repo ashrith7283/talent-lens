@@ -117,6 +117,10 @@ export class Home implements OnInit, OnDestroy {
     }
 
     try {
+      // Pre-warm AudioContext while still inside the user-gesture callback so
+      // the browser allows audio playback without a suspended-context delay.
+      await this.core.prewarmAudio();
+
       await this.core.createPeerConnection(this.localStream);
       
       // Wait a moment for WebSocket to be ready

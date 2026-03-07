@@ -24,6 +24,8 @@ class InterviewController:
         self.last_transcript_time = None
         self.silence_timeout_task = None
         self.silence_timeout_seconds = 1.5
+        self._no_response_attempts = 0   # consecutive empty transcriptions
+        self._max_no_response_attempts = 3  # after this many (~4.5s), move on
         self.main_loop = None  # Store main event loop reference
 
         # Initialize transcription service
@@ -104,11 +106,20 @@ class InterviewController:
                 full_transcript = await self.transcription_service.transcribe_buffered()
 
                 if full_transcript:
+                    self._no_response_attempts = 0
                     self.silence_timeout_task = None
                     await self.on_user_speech(full_transcript)
                 else:
+                    self._no_response_attempts += 1
                     self.silence_timeout_task = None
-                    self._reset_silence_timeout()
+
+                    if self._no_response_attempts >= self._max_no_response_attempts:
+                        # Candidate silent too long — skip and move on
+                        self._no_response_attempts = 0
+                        print(f"[{self.session_id}] No response after {self._max_no_response_attempts} attempts — skipping")
+                        await self.on_user_speech("I don't have an answer for this one.")
+                    else:
+                        self._reset_silence_timeout()
         except asyncio.CancelledError:
             pass
 
@@ -203,6 +214,7 @@ class InterviewController:
         """Handle speech activity detected via RMS energy — resets silence timer."""
         if self.is_ai_speaking or self.speech_cooldown or self.interview.is_complete:
             return
+        self._no_response_attempts = 0  # user is speaking, reset the no-response counter
         self._reset_silence_timeout()
 
     def create_audio_track(self) -> MediaStreamTrack:
