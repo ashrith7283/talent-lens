@@ -22,13 +22,13 @@ class InterviewController:
         self.speech_cooldown = False
         self.last_transcript_time = None
         self.silence_timeout_task = None
-        self.silence_timeout_seconds = 4.5
+        self.silence_timeout_seconds = 3.0
         self.main_loop = None  # Store main event loop reference
         
         # Initialize transcription service
         self.transcription_service = TranscriptionService(
             session_id=session_id,
-            on_transcript=self.handle_transcript
+            on_speech_activity=self.handle_speech_activity
         )
         
         # Audio track for AI responses
@@ -52,7 +52,8 @@ class InterviewController:
         """Convert text to speech and send to client via WebSocket."""
         self.is_ai_speaking = True
         self.speech_cooldown = True
-        
+        self.transcription_service.clear_buffer()
+
         try:
             audio_data = await self.interview.generate_speech(text)
             print(f"[{self.session_id}] TTS: Generated {len(audio_data)} bytes of audio")
@@ -79,6 +80,7 @@ class InterviewController:
                 
         finally:
             self.is_ai_speaking = False
+            self.transcription_service.clear_buffer()
             # Add extra cooldown to avoid catching echo
             await asyncio.sleep(0.5)
             self.speech_cooldown = False
@@ -102,8 +104,8 @@ class InterviewController:
             
             # If we reach here, user has been silent for 2 seconds
             if not self.is_ai_speaking and not self.speech_cooldown and not self.interview.is_complete:
-                # Get the complete buffered transcript
-                full_transcript = self.transcription_service.get_buffered_transcript()
+                # Send buffered audio to Deepgram batch API for transcription
+                full_transcript = await self.transcription_service.transcribe_buffered()
                 
                 if full_transcript:
                     self.silence_timeout_task = None
@@ -175,11 +177,8 @@ class InterviewController:
         # Speak the response
         await self.speak(ai_response)
     
-    async def handle_transcript(self, transcript: str):
-        """Handle incoming transcription from Deepgram."""
-        if not transcript.strip():
-            return
-
+    async def handle_speech_activity(self):
+        """Handle speech activity detected via RMS energy — resets silence timer."""
         if self.is_ai_speaking or self.speech_cooldown or self.interview.is_complete:
             return
 

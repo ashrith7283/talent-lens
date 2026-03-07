@@ -1,198 +1,168 @@
-"""Transcription service for handling audio transcription with OpenAI."""
+"""Transcription service for handling audio transcription with Deepgram."""
 import os
 import io
-import wave
-import asyncio
+import struct
 import re
 from typing import Callable, Awaitable
 from dotenv import load_dotenv
-from openai import AsyncOpenAI
+from deepgram import DeepgramClient, PrerecordedOptions
 from aiortc import MediaStreamTrack
 import av
 import numpy as np
 
 load_dotenv()
 
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
+DEEPGRAM_API_KEY = os.getenv("DEEPGRAM_API_KEY")
+
+SAMPLE_RATE = 16000
+RMS_THRESHOLD = 500
+MIN_AUDIO_SECONDS = 0.5
 
 
 class TranscriptionService:
-    """Handles near real-time audio transcription using OpenAI."""
-    
-    def __init__(self, session_id: str, on_transcript: Callable[[str], Awaitable[None]]):
+    """Handles audio buffering and batch transcription using Deepgram."""
+
+    def __init__(self, session_id: str, on_speech_activity: Callable[[], Awaitable[None]]):
         self.session_id = session_id
-        self.on_transcript = on_transcript
-        self.client = AsyncOpenAI(api_key=OPENAI_API_KEY) if OPENAI_API_KEY else None
-        self.is_connected = False
-        self.loop = None
-        self.current_transcript = ""
-        self.sample_rate = 16000
-        self.bytes_per_second = self.sample_rate * 2
-        self.chunk_seconds = 2.4
-        self.chunk_size = int(self.bytes_per_second * self.chunk_seconds)
-        self.audio_buffer = bytearray()
-        self.chunk_queue: asyncio.Queue[bytes] = asyncio.Queue()
-        self.worker_task: asyncio.Task | None = None
-        self.min_chunk_seconds = 1.2
-        self.min_chunk_size = int(self.bytes_per_second * self.min_chunk_seconds)
-        self.min_rms = 180.0
-        self.non_latin_pattern = re.compile(r"[\u0400-\u04FF\u0600-\u06FF\u0900-\u097F\u4E00-\u9FFF\u3040-\u30FF\uAC00-\uD7AF]")
-        
-    async def connect(self):
-        """Initialize OpenAI transcription session resources."""
-        try:
-            if not self.client:
-                print(f"[{self.session_id}] Missing OPENAI_API_KEY")
-                return False
-
-            self.loop = asyncio.get_event_loop()
-            self.is_connected = True
-            self.worker_task = asyncio.create_task(self._transcription_worker())
-            return True
-                
-        except Exception as e:
-            print(f"[{self.session_id}] Error initializing OpenAI transcription: {e}")
-            return False
-
-    async def _transcription_worker(self):
-        """Consume audio chunks and transcribe them with OpenAI."""
-        while self.is_connected:
-            chunk = await self.chunk_queue.get()
-            if not chunk:
-                continue
-
-            try:
-                text = await self._transcribe_chunk(chunk)
-                if not text:
-                    continue
-
-                clean_text = text.strip()
-                if not clean_text:
-                    continue
-
-                if not self._is_english_text(clean_text):
-                    continue
-
-                self.current_transcript += clean_text + " "
-                await self.on_transcript(clean_text)
-            except Exception as e:
-                print(f"[{self.session_id}] OpenAI transcription error: {e}")
-
-    async def _transcribe_chunk(self, pcm_chunk: bytes) -> str:
-        """Transcribe a PCM16 mono chunk by wrapping it in WAV."""
-        if not self.client:
-            return ""
-
-        wav_buffer = io.BytesIO()
-        with wave.open(wav_buffer, "wb") as wav_file:
-            wav_file.setnchannels(1)
-            wav_file.setsampwidth(2)
-            wav_file.setframerate(self.sample_rate)
-            wav_file.writeframes(pcm_chunk)
-
-        wav_buffer.seek(0)
-
-        response = await self.client.audio.transcriptions.create(
-            model="gpt-4o-mini-transcribe",
-            file=("chunk.wav", wav_buffer.read(), "audio/wav"),
-            language="en",
-            prompt="Transcribe spoken English only. This is a technical interview about Angular, RxJS, Signals, and Change Detection.",
+        self.on_speech_activity = on_speech_activity
+        self.client = DeepgramClient(DEEPGRAM_API_KEY) if DEEPGRAM_API_KEY else None
+        self.audio_buffer: list[bytes] = []
+        self._frame_count = 0
+        self.non_latin_pattern = re.compile(
+            r"[\u0400-\u04FF\u0600-\u06FF\u0900-\u097F\u4E00-\u9FFF\u3040-\u30FF\uAC00-\uD7AF]"
         )
 
-        return getattr(response, "text", "") or ""
-    
     async def start_transcription(self, track: MediaStreamTrack):
-        """Start processing audio from the media track."""
-        # Connect to OpenAI transcription worker
-        connected = await self.connect()
-        if not connected:
-            print(f"[{self.session_id}] Unable to connect to OpenAI transcription")
+        """Start processing audio from the media track — buffer frames and detect speech via RMS."""
+        if not self.client:
+            print(f"[{self.session_id}] Missing DEEPGRAM_API_KEY")
             return
-        
+
         resampler = None
 
-        # Process audio frames
         try:
             while True:
                 frame = await track.recv()
-                
-                # Initialize resampler on first frame
+
                 if resampler is None:
                     resampler = av.AudioResampler(
-                        format='s16',
-                        layout='mono',
-                        rate=16000
+                        format="s16",
+                        layout="mono",
+                        rate=SAMPLE_RATE,
                     )
-                
+
                 resampled_frames = resampler.resample(frame)
                 if not isinstance(resampled_frames, list):
                     resampled_frames = [resampled_frames]
-                
+
                 for f in resampled_frames:
-                    audio_bytes = f.to_ndarray().tobytes()
-                    self.send_audio(audio_bytes)
+                    samples = f.to_ndarray().flatten()
+                    audio_bytes = samples.tobytes()
+                    self.audio_buffer.append(audio_bytes)
+
+                    # RMS-based voice activity detection
+                    rms = np.sqrt(np.mean(samples.astype(np.float64) ** 2))
+                    self._frame_count += 1
+                    if self._frame_count % 100 == 0:
+                        print(f"[{self.session_id}] RMS={rms:.0f} buf={len(self.audio_buffer)} frames")
+                    if rms > RMS_THRESHOLD:
+                        await self.on_speech_activity()
 
         except Exception as e:
-            print(f"[{self.session_id}] Transcription Error: {e}")
-        finally:
-            await self.disconnect()
-    
-    def send_audio(self, audio_data: bytes):
-        """Buffer and queue audio data for OpenAI transcription."""
-        if not self.is_connected:
-            return
+            print(f"[{self.session_id}] Transcription loop ended: {e}")
 
-        self.audio_buffer.extend(audio_data)
+    async def transcribe_buffered(self) -> str:
+        """Send the buffered audio to Deepgram's batch API and return the transcript."""
+        if not self.client:
+            print(f"[{self.session_id}] transcribe_buffered: no Deepgram client")
+            return ""
 
-        while len(self.audio_buffer) >= self.chunk_size:
-            chunk = bytes(self.audio_buffer[:self.chunk_size])
-            del self.audio_buffer[:self.chunk_size]
-            if self._is_speech_chunk(chunk):
-                self.chunk_queue.put_nowait(chunk)
+        # Grab and clear buffer atomically
+        chunks = self.audio_buffer
+        self.audio_buffer = []
 
-    def _is_speech_chunk(self, pcm_chunk: bytes) -> bool:
-        """Return True for chunks that likely contain speech rather than noise/silence."""
-        if len(pcm_chunk) < self.min_chunk_size:
-            return False
+        print(f"[{self.session_id}] transcribe_buffered: {len(chunks)} chunks in buffer")
 
-        samples = np.frombuffer(pcm_chunk, dtype=np.int16).astype(np.float32)
-        if samples.size == 0:
-            return False
+        if not chunks:
+            return ""
 
-        rms = float(np.sqrt(np.mean(np.square(samples))))
-        return rms >= self.min_rms
+        pcm_data = b"".join(chunks)
+
+        # Skip if audio is too short
+        duration = len(pcm_data) / (SAMPLE_RATE * 2)  # 2 bytes per sample (s16)
+        print(f"[{self.session_id}] transcribe_buffered: audio duration = {duration:.2f}s")
+        if duration < MIN_AUDIO_SECONDS:
+            print(f"[{self.session_id}] Audio too short ({duration:.2f}s), skipping transcription")
+            return ""
+
+        wav_buffer = self._build_wav_buffer(pcm_data)
+        print(f"[{self.session_id}] Sending {duration:.1f}s of audio to Deepgram batch API")
+
+        try:
+            options = PrerecordedOptions(
+                model="nova-2",
+                language="en-US",
+                smart_format=True,
+                punctuate=True,
+            )
+
+            response = await self.client.listen.asyncrest.v("1").transcribe_file(
+                {"buffer": wav_buffer, "mimetype": "audio/wav"},
+                options,
+            )
+
+            transcript = response.results.channels[0].alternatives[0].transcript
+            clean_text = transcript.strip() if transcript else ""
+
+            if clean_text and not self._is_english_text(clean_text):
+                print(f"[{self.session_id}] Rejected non-English transcript: {clean_text}")
+                return ""
+
+            print(f"[{self.session_id}] Batch transcript: {clean_text}")
+            return clean_text
+
+        except Exception as e:
+            print(f"[{self.session_id}] Deepgram batch transcription error: {e}")
+            return ""
+
+    def _build_wav_buffer(self, pcm_data: bytes) -> bytes:
+        """Wrap raw PCM data in a WAV header."""
+        buf = io.BytesIO()
+        num_channels = 1
+        sample_width = 2  # 16-bit
+        data_size = len(pcm_data)
+        # WAV header
+        buf.write(b"RIFF")
+        buf.write(struct.pack("<I", 36 + data_size))
+        buf.write(b"WAVE")
+        buf.write(b"fmt ")
+        buf.write(struct.pack("<I", 16))  # chunk size
+        buf.write(struct.pack("<H", 1))   # PCM format
+        buf.write(struct.pack("<H", num_channels))
+        buf.write(struct.pack("<I", SAMPLE_RATE))
+        buf.write(struct.pack("<I", SAMPLE_RATE * num_channels * sample_width))
+        buf.write(struct.pack("<H", num_channels * sample_width))
+        buf.write(struct.pack("<H", sample_width * 8))
+        buf.write(b"data")
+        buf.write(struct.pack("<I", data_size))
+        buf.write(pcm_data)
+        return buf.getvalue()
+
+    def clear_buffer(self):
+        """Clear the audio buffer (e.g., when AI is speaking to discard echo)."""
+        if self.audio_buffer:
+            print(f"[{self.session_id}] clear_buffer: discarding {len(self.audio_buffer)} chunks")
+        self.audio_buffer = []
 
     def _is_english_text(self, text: str) -> bool:
         """Basic guard to reject clearly non-English script output."""
         if self.non_latin_pattern.search(text):
             return False
 
-        latin_letters = sum(1 for ch in text if ch.isalpha() and ("a" <= ch.lower() <= "z"))
+        latin_letters = sum(1 for ch in text if ch.isalpha() and "a" <= ch.lower() <= "z")
         all_letters = sum(1 for ch in text if ch.isalpha())
 
         if all_letters == 0:
             return True
 
         return (latin_letters / all_letters) >= 0.8
-    
-    def get_buffered_transcript(self) -> str:
-        """Get the buffered transcript and reset it."""
-        transcript = self.current_transcript.strip()
-        self.current_transcript = ""
-        return transcript
-    
-    async def disconnect(self):
-        """Close the OpenAI transcription session."""
-        self.is_connected = False
-
-        if self.audio_buffer:
-            remaining = bytes(self.audio_buffer)
-            if self._is_speech_chunk(remaining):
-                self.chunk_queue.put_nowait(remaining)
-            self.audio_buffer.clear()
-
-        if self.worker_task:
-            try:
-                await asyncio.wait_for(self.worker_task, timeout=5)
-            except Exception:
-                self.worker_task.cancel()
