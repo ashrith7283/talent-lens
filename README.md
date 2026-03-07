@@ -1,62 +1,79 @@
-# talent-lens
-An Agentic AI Interview that conducts live video interview and evaluates candiatates
+# Talent Lens
 
-# TalentLensWeb
+An agentic AI interview platform that conducts live video interviews, evaluates candidate responses in real time, and generates a comprehensive post-interview report.
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 20.3.15.
+## Overview
 
-## Development server
+Talent Lens uses WebRTC for audio streaming, Deepgram for speech-to-text, and a multi-agent OpenAI system (openai-agents SDK) for question generation, answer evaluation, and report generation. It is a monorepo with a FastAPI Python backend and an Angular frontend.
 
-To start a local development server, run:
+## Repository Structure
 
-```bash
-ng serve
+```
+talent-lens/
+├── talent-lens-api/     # FastAPI backend (Python 3.12+)
+└── talent-lens-web/     # Angular 21 frontend
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+## Quick Start
 
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+### Backend
 
 ```bash
-ng generate component component-name
+cd talent-lens-api
+pip install -r requirements.txt   # or: uv sync
+uvicorn main:app --reload --host 0.0.0.0 --port 8001
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+Create a `.env` file with:
+```
+OPENAI_API_KEY=your_openai_api_key
+DEEPGRAM_API_KEY=your_deepgram_api_key
+```
+
+### Frontend
 
 ```bash
-ng generate --help
+cd talent-lens-web
+npm install
+npm start   # dev server at http://localhost:4200
 ```
 
-## Building
+## Key Features
 
-To build the project run:
+- **Live WebRTC audio** — browser mic captured and streamed to backend
+- **Real-time STT** — Deepgram Nova-2 batch transcription at ~85% accuracy
+- **Multi-agent AI** — separate agents for interviewing, evaluating, and summarising
+- **Input/Output guardrails** — relevance, content safety, and on-topic output checks
+- **Silence detection** — 1.5-second silence triggers answer processing
+- **Post-interview report** — overall score, strengths, and areas to improve
+- **Echo suppression** — mic muted during AI speech, AudioContext pre-warmed on user gesture
+
+## Communication Flow
+
+1. Browser captures camera + mic; user clicks Start
+2. `POST /offer` — browser sends WebRTC SDP offer with a UUID `sessionId`
+3. Backend creates `InterviewController` + peer connection, returns WebRTC answer
+4. Browser opens WebSocket to `/ws/{sessionId}` and sends `{"type": "start_interview"}`
+5. Interviewer agent greets candidate and asks first question via TTS (base64 PCM over WebSocket)
+6. User answers; 1.5-second silence triggers Deepgram batch transcription
+7. Evaluator agent scores the answer (0–10) and classifies it; next question is pre-fetched concurrently
+8. After 3 questions, summary agent generates a full report; spoken feedback is played via TTS
+9. `POST /end-interview` — cleans up session
+
+## Deployment
 
 ```bash
-ng build
+cd talent-lens-web && npm run build
+firebase deploy   # Firebase Hosting — project: talent-lens-c10af
 ```
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+## Tech Stack
 
-## Running unit tests
-
-To execute unit tests with the [Karma](https://karma-runner.github.io) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+| Layer | Technology |
+|---|---|
+| Frontend | Angular 21, PrimeNG (Aura), Angular Signals |
+| Backend | FastAPI, Python 3.12+, aiortc |
+| AI Agents | openai-agents SDK, GPT-4o, GPT-4o-mini |
+| STT | Deepgram Nova-2 (batch/prerecorded) |
+| TTS | OpenAI TTS-1 (`alloy` voice, 24kHz PCM) |
+| Audio Transport | WebRTC (user mic) + WebSocket (AI speech) |

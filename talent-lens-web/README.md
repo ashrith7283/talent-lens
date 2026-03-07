@@ -1,59 +1,108 @@
-# TalentLensWeb
+# Talent Lens — Frontend
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 20.3.15.
+Angular 21 frontend for the Talent Lens AI interview platform.
 
-## Development server
-
-To start a local development server, run:
+## Development
 
 ```bash
-ng serve
+npm install
+npm start          # dev server at http://localhost:4200
+npm run build      # production build → dist/talent-lens-web/browser/
+npm run watch      # dev build with file watching
+npm test           # Karma + Jasmine unit tests
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+API URL is configured in `src/environments/environment.ts` (defaults to `http://127.0.0.1:8001/`).
 
-## Code scaffolding
+## Project Structure
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
-
-```bash
-ng generate component component-name
+```
+src/app/
+├── app.ts                         # Root component
+├── app.config.ts                  # Angular config (PrimeNG Aura theme)
+├── app.routes.ts                  # Routes: /home, /about
+└── core/
+    ├── services/
+    │   ├── core.ts                # Main orchestration service
+    │   └── firebase.ts            # Firebase integration
+    └── components/
+        ├── home/                  # Interview UI (home.ts / home.html / home.scss)
+        └── about/                 # Placeholder about page
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+## Core Service (`core/services/core.ts`)
 
-```bash
-ng generate --help
+Manages all real-time communication:
+
+- **WebRTC** — creates `RTCPeerConnection`, sends SDP offer to `/offer`, sets remote answer
+- **WebSocket** — connects to `/ws/{sessionId}`, sends `start_interview`, receives messages
+- **AudioContext** — pre-warmed on user gesture (`prewarmAudio()`), plays 16-bit PCM audio from AI
+- **Mic control** — mutes microphone during AI speech to prevent echo feedback
+
+Exposes two observables:
+- `messages$` — all `InterviewMessage` events from the server
+- `isAiSpeaking$` — `true` while AI audio is playing
+
+### `InterviewMessage` interface
+
+```typescript
+{
+  type: 'audio' | 'transcript' | 'evaluation' | 'report' | 'complete';
+  text?: string;
+  audio?: string;        // base64 PCM (audio messages only)
+  sampleRate?: number;   // 24000
+  channels?: number;
+  speaker?: string;      // 'user' (transcript messages)
+  score?: number;        // 0-10 (evaluation messages)
+  feedback?: string;     // one-sentence feedback (evaluation messages)
+  overall_score?: number;         // out of 10 (report messages)
+  strengths?: string[];           // report messages
+  areas_to_improve?: string[];    // report messages
+  message?: string;               // complete messages
+}
 ```
 
-## Building
+## Home Component (`core/components/home/`)
 
-To build the project run:
+Primary interview UI using Angular Signals for reactive state:
 
-```bash
-ng build
-```
+| Signal | Purpose |
+|---|---|
+| `connectionStatus` | Status bar text |
+| `interviewActive` | Controls button visibility |
+| `isAiSpeaking` | Drives animated AI orb |
+| `currentQuestion` | Progress tracker (out of 3) |
+| `aiMessage` | Latest AI question text |
+| `userTranscript` | Latest transcribed user response |
+| `interviewReport` | Final report data (post-interview) |
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+### Interview lifecycle
 
-## Running unit tests
+1. `ngOnInit` — requests `getUserMedia` with echo cancellation, noise suppression, 16kHz mono
+2. `startInterview()` — pre-warms AudioContext, creates WebRTC peer connection, waits 500ms for WebSocket, sends `start_interview`
+3. Messages handled in `handleMessage()` — updates signals based on message type
+4. `endInterview()` — stops all tracks, calls `/end-interview`, resets signals
 
-To execute unit tests with the [Karma](https://karma-runner.github.io) test runner, use the following command:
+## WebSocket Message Protocol
 
-```bash
-ng test
-```
+**Server → Client:**
 
-## Running end-to-end tests
+| Type | Fields | Description |
+|---|---|---|
+| `audio` | `text`, `audio` (base64 PCM), `sampleRate`, `channels` | AI question/response audio |
+| `transcript` | `text`, `speaker: "user"` | Transcribed user speech |
+| `evaluation` | `text`, `score` (0-10), `feedback` | Answer evaluation result |
+| `report` | `overall_score`, `strengths[]`, `areas_to_improve[]` | Post-interview report |
+| `complete` | `message` | Interview finished |
 
-For end-to-end (e2e) testing, run:
+**Client → Server:**
 
-```bash
-ng e2e
-```
+| Type | Description |
+|---|---|
+| `start_interview` | Begin interview after WebSocket connects |
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+## Notes
 
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+- Angular 21 with standalone components — no NgModules
+- Strict TypeScript enabled
+- Backend expected at `http://localhost:8001` / `ws://localhost:8001`
