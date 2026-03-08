@@ -141,7 +141,7 @@ export class Core {
         await this.playAudio(data.audio, data.sampleRate || 24000);
         
         // Wait a moment for any echo to dissipate
-        await new Promise(resolve => setTimeout(resolve, 300));
+        await new Promise(resolve => setTimeout(resolve, 150));
         
         // Unmute mic after audio finishes
         this.setMicrophoneMuted(false);
@@ -168,6 +168,19 @@ export class Core {
     } else {
       console.error('WebSocket not connected');
     }
+  }
+
+  waitForWebSocket(timeoutMs = 3000): Promise<void> {
+    return new Promise((resolve, reject) => {
+      if (this.ws?.readyState === WebSocket.OPEN) { resolve(); return; }
+      const deadline = Date.now() + timeoutMs;
+      const check = () => {
+        if (this.ws?.readyState === WebSocket.OPEN) { resolve(); }
+        else if (Date.now() >= deadline) { reject(new Error('WebSocket timeout')); }
+        else { setTimeout(check, 20); }
+      };
+      check();
+    });
   }
 
   /**

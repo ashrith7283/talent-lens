@@ -138,9 +138,9 @@ export class Home implements OnInit, OnDestroy {
 
       await this.core.createPeerConnection(this.localStream);
       
-      // Wait a moment for WebSocket to be ready
-      await new Promise(resolve => setTimeout(resolve, 500));
-      
+      // Wait for WebSocket to be ready before starting
+      await this.core.waitForWebSocket();
+
       // Now start the interview
       this.core.startInterview();
       
