@@ -111,9 +111,24 @@ export class Home implements OnInit, OnDestroy {
     this.interviewActive.set(true);
     this.updateStatus('Connecting to AI Interviewer...', 'warn');
 
-    if (!this.localStream) {
-      this.updateStatus('No media stream available', 'danger');
-      return;
+    // Re-acquire media if stream was stopped (e.g. after a previous endInterview)
+    if (!this.localStream || this.localStream.getTracks().every(t => t.readyState === 'ended')) {
+      try {
+        this.localStream = await navigator.mediaDevices.getUserMedia({
+          video: true,
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+            channelCount: 1,
+            sampleRate: 16000
+          }
+        });
+      } catch (err) {
+        this.updateStatus('Failed to access camera/microphone', 'danger', err);
+        this.interviewActive.set(false);
+        return;
+      }
     }
 
     try {
@@ -148,6 +163,7 @@ export class Home implements OnInit, OnDestroy {
 
     await this.core.endInterview();
     this.localStream?.getTracks().forEach(t => t.stop());
+    this.localStream = null;
   }
 
     private updateStatus(
