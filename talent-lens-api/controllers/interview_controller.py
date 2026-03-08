@@ -23,7 +23,7 @@ class InterviewController:
         self.speech_cooldown = False
         self.last_transcript_time = None
         self.silence_timeout_task = None
-        self.silence_timeout_seconds = 1.5
+        self.silence_timeout_seconds = 1.2
         self._no_response_attempts = 0   # consecutive empty transcriptions
         self._max_no_response_attempts = 3  # after this many (~4.5s), move on
         self.main_loop = None  # Store main event loop reference
@@ -51,14 +51,15 @@ class InterviewController:
         print(f"[{self.session_id}] AI: {first_question}")
         await self.speak(first_question)
 
-    async def speak(self, text: str):
+    async def speak(self, text: str, audio_data: bytes = None):
         """Convert text to speech and send to client via WebSocket."""
         self.is_ai_speaking = True
         self.speech_cooldown = True
         self.transcription_service.clear_buffer()
 
         try:
-            audio_data = await self.interview.generate_speech(text)
+            if audio_data is None:
+                audio_data = await self.interview.generate_speech(text)
             print(f"[{self.session_id}] TTS: Generated {len(audio_data)} bytes of audio")
 
             # Calculate audio duration (24000 sample rate, 16-bit = 2 bytes per sample)
@@ -149,18 +150,25 @@ class InterviewController:
         # Determine whether we'll need a next question so we can prefetch concurrently
         is_last_question = (self.interview.question_count + 1) >= self.interview.max_questions
 
+        next_audio: bytes | None = None
+
         try:
             if is_last_question:
                 # Last question: just evaluate, no need to prefetch next question
                 eval_result = await self.interview.evaluate_answer(transcript)
                 next_question = None
             else:
-                # Not the last question: run evaluation and next-question fetch concurrently
-                # evaluate_answer reads current_question (already set), get_next_question
-                # only writes to separate state fields — safe to run in parallel
-                eval_result, next_question = await asyncio.gather(
+                # Not the last question: run evaluation and next-question+TTS concurrently.
+                # TTS generation is chained after question fetch so audio is ready
+                # by the time evaluation finishes — no extra wait before speaking.
+                async def _question_and_tts():
+                    q = await self.interview.get_next_question()
+                    audio = await self.interview.generate_speech(q)
+                    return q, audio
+
+                eval_result, (next_question, next_audio) = await asyncio.gather(
                     self.interview.evaluate_answer(transcript),
-                    self.interview.get_next_question(),
+                    _question_and_tts(),
                 )
         except InputGuardrailTripwireTriggered:
             print(f"[{self.session_id}] Guardrail triggered — off-topic or unsafe response")
@@ -206,9 +214,9 @@ class InterviewController:
                 })
             return
 
-        # Speak the already-fetched next question
+        # Speak the already-fetched next question (audio pre-generated during evaluation)
         print(f"[{self.session_id}] AI: {next_question}")
-        await self.speak(next_question)
+        await self.speak(next_question, audio_data=next_audio)
 
     async def handle_speech_activity(self):
         """Handle speech activity detected via RMS energy — resets silence timer."""

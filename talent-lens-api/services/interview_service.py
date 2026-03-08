@@ -1,4 +1,5 @@
 """Interview service using openai-agents SDK for multi-agent interview orchestration."""
+import asyncio
 import os
 import random
 from typing import Literal
@@ -159,13 +160,32 @@ content_safety_guardrail = InputGuardrail(guardrail_function=_safety_guardrail_f
 angular_output_guardrail = OutputGuardrail(guardrail_function=_angular_output_guardrail_fn)
 
 
+async def _combined_input_guardrail_fn(
+    ctx: RunContextWrapper, agent: Agent, input: str
+) -> GuardrailFunctionOutput:
+    """Run relevance and safety checks in parallel to halve guardrail latency."""
+    rel_result, safe_result = await asyncio.gather(
+        Runner.run(_relevance_check_agent, input, context=ctx.context),
+        Runner.run(_safety_check_agent, input, context=ctx.context),
+    )
+    rel_check: RelevanceCheck = rel_result.final_output
+    safe_check: SafetyCheck = safe_result.final_output
+    return GuardrailFunctionOutput(
+        output_info={"relevance": rel_check, "safety": safe_check},
+        tripwire_triggered=not rel_check.is_relevant or not safe_check.is_safe,
+    )
+
+
+combined_input_guardrail = InputGuardrail(guardrail_function=_combined_input_guardrail_fn)
+
+
 # ---------------------------------------------------------------------------
 # Main agents
 # ---------------------------------------------------------------------------
 
 interviewer_agent = Agent(
     name="Interviewer",
-    model="gpt-4o",
+    model="gpt-4o-mini",
     instructions="""You are a Senior Angular Architect and Google Developer Expert (GDE).
 Your tone is professional, encouraging, but technically rigorous.
 
@@ -195,7 +215,7 @@ Given a question and the candidate's answer, you:
 - Write one sentence of constructive feedback highlighting what was good and what was missing
 Be technically precise and do not give partial credit for vague answers.""",
     output_type=EvaluationResult,
-    input_guardrails=[relevance_guardrail, content_safety_guardrail],
+    input_guardrails=[combined_input_guardrail],
 )
 
 summary_agent = Agent(
