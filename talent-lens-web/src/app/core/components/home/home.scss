@@ -18,12 +18,12 @@
   background: white;
   padding: 1.5rem;
   border-radius: 12px;
-  border: 1px solid #c7d2fe;
-  box-shadow: 0 4px 15px rgba(99, 102, 241, 0.1);
+  border: 1px solid #d9e9dd;
+  box-shadow: 0 4px 15px rgba(92, 167, 200, 0.1);
 
   small {
     font-weight: 600;
-    color: #4f46e5;
+    color: #2f7d75;
     text-transform: uppercase;
     font-size: 0.75rem;
     letter-spacing: 0.5px;
@@ -41,27 +41,27 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 1.5rem;
-  background: linear-gradient(135deg, #f5f7ff 0%, #f0f4ff 100%);
+  background: linear-gradient(135deg, #fbf8ef 0%, #f1f9f4 100%);
   padding: 1.5rem;
   border-radius: 12px;
   margin-bottom: 2rem;
-  border: 1px solid #e0e7ff;
-  box-shadow: 0 8px 32px rgba(99, 102, 241, 0.08);
+  border: 1px solid #d7ece2;
+  box-shadow: 0 8px 32px rgba(92, 167, 200, 0.08);
 }
 
 .video-box {
   position: relative;
-  background: linear-gradient(135deg, #f8faff 0%, #f0f4ff 100%);
+  background: linear-gradient(135deg, #fdf7ec 0%, #f2f9f5 100%);
   aspect-ratio: 16 / 9;
   border-radius: 12px;
   overflow: hidden;
-  border: 2px solid #dbeafe;
-  box-shadow: 0 4px 20px rgba(99, 102, 241, 0.08);
+  border: 2px solid #cfe6f1;
+  box-shadow: 0 4px 20px rgba(92, 167, 200, 0.08);
   transition: transform 0.3s ease, box-shadow 0.3s ease;
 
   &:hover {
     transform: translateY(-2px);
-    box-shadow: 0 8px 30px rgba(99, 102, 241, 0.12);
+    box-shadow: 0 8px 30px rgba(92, 167, 200, 0.12);
   }
 
   video {
@@ -78,12 +78,11 @@
   z-index: 10;
 
   ::ng-deep .p-badge {
-    background: linear-gradient(135deg, #dbeafe 0%, #e0e7ff 100%) !important;
-    color: #0369a1 !important;
+    color: #2f6f95 !important;
     font-weight: 600;
     font-size: 0.75rem;
-    box-shadow: 0 2px 8px rgba(99, 102, 241, 0.15);
-    border: 1px solid #bfdbfe !important;
+    box-shadow: 0 2px 8px rgba(92, 167, 200, 0.15);
+    border: 1px solid #b7dceb !important;
   }
 }
 
@@ -116,25 +115,25 @@
   justify-content: center;
   align-items: center;
   height: 100%;
-  background: linear-gradient(135deg, #e0e7ff 0%, #f3e8ff 100%);
+  background: linear-gradient(135deg, #f9e3c4 0%, #dff2e3 100%);
 }
 
 .orb {
   position: relative;
   width: 120px;
   height: 120px;
-  filter: drop-shadow(0 8px 24px rgba(99, 102, 241, 0.3));
+  filter: drop-shadow(0 8px 24px rgba(92, 167, 200, 0.3));
   
   .inner-orb {
     position: absolute;
     width: 100%;
     height: 100%;
-    background: linear-gradient(45deg, #6366f1, #a855f7, #ec4899);
+    background: linear-gradient(45deg, #ee9b5d, #e9cf6b, #5ca7c8, #7ecb67);
     border-radius: 50%;
     filter: blur(2px);
     z-index: 2;
     animation: rotateOrb 4s infinite linear;
-    box-shadow: 0 0 40px rgba(99, 102, 241, 0.6);
+    box-shadow: 0 0 40px rgba(92, 167, 200, 0.6);
   }
 
   .ring {
@@ -144,10 +143,10 @@
     width: 100%;
     height: 100%;
     border-radius: 50%;
-    background: rgba(99, 102, 241, 0.2);
+    background: rgba(92, 167, 200, 0.2);
     z-index: 1;
     animation: pulse 2s infinite ease-out;
-    border: 1px solid rgba(99, 102, 241, 0.3);
+    border: 1px solid rgba(92, 167, 200, 0.3);
 
     &:nth-child(3) { animation-delay: 0.5s; }
     &:nth-child(4) { animation-delay: 1s; }
@@ -159,13 +158,13 @@
     
     .inner-orb {
       filter: blur(4px);
-      box-shadow: 0 0 60px rgba(236, 72, 153, 0.8);
+      box-shadow: 0 0 60px rgba(126, 203, 103, 0.85);
       animation-duration: 2s;
     }
     
     .ring {
-      background: rgba(236, 72, 153, 0.3);
-      border-color: rgba(236, 72, 153, 0.5);
+      background: rgba(233, 207, 107, 0.35);
+      border-color: rgba(238, 155, 93, 0.55);
       animation-duration: 1.5s;
     }
   }
@@ -188,7 +187,7 @@
   bottom: 0;
   left: 0;
   right: 0;
-  background: linear-gradient(to top, rgba(99, 102, 241, 0.85), transparent);
+  background: linear-gradient(to top, rgba(47, 125, 117, 0.88), transparent);
   padding: 1rem;
   z-index: 5;
   animation: slideUp 0.3s ease;
@@ -205,11 +204,11 @@
 // Report card
 .report-card {
   background: white;
-  border: 1px solid #c7d2fe;
+  border: 1px solid #d9e9dd;
   border-radius: 12px;
   padding: 1.5rem;
   margin-bottom: 2rem;
-  box-shadow: 0 4px 15px rgba(99, 102, 241, 0.1);
+  box-shadow: 0 4px 15px rgba(92, 167, 200, 0.1);
   animation: slideUp 0.4s ease;
 }
 
@@ -223,12 +222,12 @@
     margin: 0;
     font-size: 1.2rem;
     font-weight: 700;
-    color: #1e1b4b;
+    color: #25556f;
   }
 }
 
 .score-circle {
-  background: linear-gradient(135deg, #6366f1, #a855f7);
+  background: linear-gradient(135deg, #ee9b5d, #5ca7c8);
   color: white;
   border-radius: 50%;
   width: 72px;
@@ -239,7 +238,7 @@
   font-size: 1.3rem;
   font-weight: 700;
   flex-shrink: 0;
-  box-shadow: 0 4px 14px rgba(99, 102, 241, 0.35);
+  box-shadow: 0 4px 14px rgba(92, 167, 200, 0.35);
 
   span {
     font-size: 0.7rem;
@@ -258,7 +257,7 @@
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.5px;
-    color: #4f46e5;
+    color: #2f7d75;
   }
 
   ul {
