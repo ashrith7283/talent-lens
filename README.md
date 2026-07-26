@@ -6,6 +6,15 @@ An agentic AI interview platform that conducts live video interviews, evaluates 
 
 Talent Lens uses WebRTC for audio streaming, Deepgram for speech-to-text, and a multi-agent OpenAI system (openai-agents SDK) for question generation, answer evaluation, and report generation. It is a monorepo with a FastAPI Python backend and an Angular frontend.
 
+
+## Architecture
+
+<img width="1350" height="736" alt="Talent lens Architecture" src="https://github.com/user-attachments/assets/2d63f6a7-4361-4448-a30e-8edc6e7f03ca" />
+
+## Features
+
+<img width="1358" height="724" alt="Talent Lens features" src="https://github.com/user-attachments/assets/601a6daa-497f-43ed-a1ce-34e1e5cc66f7" />
+
 ## Repository Structure
 
 ```
@@ -77,3 +86,5 @@ firebase deploy   # Firebase Hosting — project: talent-lens-c10af
 | STT | Deepgram Nova-2 (batch/prerecorded) |
 | TTS | OpenAI TTS-1 (`alloy` voice, 24kHz PCM) |
 | Audio Transport | WebRTC (user mic) + WebSocket (AI speech) |
+
+
