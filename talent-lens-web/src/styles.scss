@@ -5,7 +5,7 @@
 }
 
 body {
-  background: linear-gradient(135deg, #f0f4ff 0%, #e8f1ff 100%);
+  background: linear-gradient(135deg, #fbf5ea 0%, #eef8f2 100%);
   min-height: 100vh;
   font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
 }
@@ -14,10 +14,10 @@ body {
 ::ng-deep {
   .p-card {
     background: #ffffff !important;
-    border: 1px solid #e0e7ff !important;
+    border: 1px solid #dcecdf !important;
 
     .p-card-header {
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
+      background: #5ca7c8 !important;
     }
 
     .p-card-body {
@@ -25,34 +25,50 @@ body {
     }
 
     .p-card-footer {
-      background: #f5f7ff !important;
-      border-top: 1px solid #e0e7ff !important;
+      background: #f7fbf6 !important;
+      border-top: 1px solid #dcecdf !important;
+    }
+  }
+
+  .p-button {
+    background: #5ca7c8 !important;
+    border-color: #5ca7c8 !important;
+    color: #ffffff !important;
+
+    &:hover:not(:disabled) {
+      background: #4a92a8 !important;
+      border-color: #4a92a8 !important;
+    }
+
+    &:disabled {
+      background: #9ecdd4 !important;
+      border-color: #9ecdd4 !important;
     }
   }
 
   .p-tag {
-    background: #e0e7ff !important;
-    color: #4f46e5 !important;
-    border: 1px solid #c7d2fe !important;
+    background: #e7f6f0 !important;
+    color: #2f7d75 !important;
+    border: 1px solid #c8eadf !important;
 
     &.p-tag-success {
-      background: #dbeafe !important;
-      color: #0369a1 !important;
+      background: #e4f6de !important;
+      color: #3f8a45 !important;
     }
 
     &.p-tag-info {
-      background: #e0e7ff !important;
-      color: #4f46e5 !important;
+      background: #dff0f7 !important;
+      color: #2f6f95 !important;
     }
 
     &.p-tag-warn {
-      background: #fef3c7 !important;
-      color: #d97706 !important;
+      background: #fdf2d2 !important;
+      color: #c88333 !important;
     }
 
     &.p-tag-danger {
-      background: #fee2e2 !important;
-      color: #dc2626 !important;
+      background: #fde7da !important;
+      color: #c86d4a !important;
     }
   }
 }

@@ -1,9 +1,8 @@
 <div class="interview-container">
   <p-card header="Live Interview Session" class="shadow-3" >
     <ng-template pTemplate="header">
-      <div style="padding: 1.5rem; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; text-align: center; border-radius: 12px 12px 0 0;">
+      <div style="padding: 1.5rem; background: #F4B163; color: white; text-align: center; border-radius: 12px 12px 0 0;">
         <h2 style="margin: 0; font-size: 1.5rem; font-weight: 700;">AI Technical Interview</h2>
-        <p style="margin: 0.5rem 0 0 0; font-size: 0.9rem; opacity: 0.9;">Angular & Web Technologies</p>
       </div>
     </ng-template>
 
@@ -48,7 +47,7 @@
       </div>
 
       <div class="video-box">
-        <video #localVideo [srcObject]="localStream" autoplay playsinline muted></video>
+        <video #localVideo [srcObject]="localStream" autoplay playsinline [muted]="true"></video>
         <div class="status-overlay">
           <p-badge value="👤 YOU (CANDIDATE)" severity="success"></p-badge>
         </div>
@@ -60,6 +59,33 @@
         }
       </div>
     </div>
+
+    @if (interviewReport()) {
+      <div class="report-card">
+        <div class="report-header">
+          <h3>Interview Report</h3>
+          <div class="score-circle">
+            {{ interviewReport()!.overall_score?.toFixed(1) }} <span>/ 10</span>
+          </div>
+        </div>
+        <div class="report-section">
+          <h4>Strengths</h4>
+          <ul>
+            @for (s of interviewReport()!.strengths || []; track s) {
+              <li>{{ s }}</li>
+            }
+          </ul>
+        </div>
+        <div class="report-section">
+          <h4>Areas to Improve</h4>
+          <ul>
+            @for (a of interviewReport()!.areas_to_improve || []; track a) {
+              <li>{{ a }}</li>
+            }
+          </ul>
+        </div>
+      </div>
+    }
 
     <ng-template pTemplate="footer">
       <div class="footer-controls">

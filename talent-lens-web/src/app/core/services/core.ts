@@ -5,7 +5,7 @@ import { environment } from '../../../environments/environment';
 import { v4 as uuidv4 } from 'uuid';
 
 export interface InterviewMessage {
-  type: 'audio' | 'transcript' | 'complete';
+  type: 'audio' | 'transcript' | 'evaluation' | 'report' | 'complete';
   text?: string;
   audio?: string;
   speaker?: string;
@@ -13,6 +13,13 @@ export interface InterviewMessage {
   format?: string;
   sampleRate?: number;
   channels?: number;
+  // evaluation additions
+  score?: number;
+  feedback?: string;
+  // report fields
+  overall_score?: number;
+  strengths?: string[];
+  areas_to_improve?: string[];
 }
 
 @Injectable({
@@ -21,8 +28,8 @@ export interface InterviewMessage {
 export class Core {
   private pc: RTCPeerConnection | null = null;
   private ws: WebSocket | null = null;
-  private readonly WEBRTC_SERVER_URL = 'http://localhost:8000';
-  private readonly WS_SERVER_URL = 'ws://localhost:8000';
+  private readonly WEBRTC_SERVER_URL = 'http://localhost:8001';
+  private readonly WS_SERVER_URL = 'ws://localhost:8001';
   private sessionId: string | null = null;
   private audioContext: AudioContext | null = null;
   private localStream: MediaStream | null = null;  // Store reference to local stream
@@ -50,6 +57,15 @@ export class Core {
     localStream.getTracks().forEach(track => {
       this.pc!.addTrack(track, localStream);
     });
+
+    // Mute any incoming remote audio track to prevent echo.
+    // AI audio is delivered via WebSocket, so the WebRTC remote track
+    // (silent placeholder from backend) should never play through speakers.
+    this.pc.ontrack = (event: RTCTrackEvent) => {
+      if (event.track.kind === 'audio') {
+        event.track.enabled = false;
+      }
+    };
 
     return this.pc;
   }
@@ -130,15 +146,18 @@ export class Core {
         // Mute mic before playing AI audio
         this.setMicrophoneMuted(true);
         this.isAiSpeaking$.next(true);
-        
-        await this.playAudio(data.audio, data.sampleRate || 24000);
-        
-        // Wait a moment for any echo to dissipate
-        await new Promise(resolve => setTimeout(resolve, 300));
-        
-        // Unmute mic after audio finishes
-        this.setMicrophoneMuted(false);
-        this.isAiSpeaking$.next(false);
+
+        try {
+          await this.playAudio(data.audio, data.sampleRate || 24000);
+          // Wait a moment for any echo to dissipate
+          await new Promise(resolve => setTimeout(resolve, 150));
+        } catch (err) {
+          console.error('Audio playback failed:', err);
+        } finally {
+          // Always unmute mic, even if playback fails
+          this.setMicrophoneMuted(false);
+          this.isAiSpeaking$.next(false);
+        }
       }
     };
 
@@ -163,41 +182,67 @@ export class Core {
     }
   }
 
+  waitForWebSocket(timeoutMs = 3000): Promise<void> {
+    return new Promise((resolve, reject) => {
+      if (this.ws?.readyState === WebSocket.OPEN) { resolve(); return; }
+      const deadline = Date.now() + timeoutMs;
+      const check = () => {
+        if (this.ws?.readyState === WebSocket.OPEN) { resolve(); }
+        else if (Date.now() >= deadline) { reject(new Error('WebSocket timeout')); }
+        else { setTimeout(check, 20); }
+      };
+      check();
+    });
+  }
+
+  /**
+   * Pre-warm the AudioContext during a user gesture so it is running before
+   * the first audio chunk arrives. Call this from a button-click handler.
+   */
+  async prewarmAudio(): Promise<void> {
+    if (!this.audioContext) {
+      this.audioContext = new AudioContext({ sampleRate: 24000 });
+    }
+    if (this.audioContext.state !== 'running') {
+      await this.audioContext.resume();
+    }
+  }
+
   /**
    * Play base64 encoded PCM audio
    */
   private async playAudio(base64Audio: string, sampleRate: number): Promise<void> {
     if (!this.audioContext) {
-      this.audioContext = new AudioContext();
+      this.audioContext = new AudioContext({ sampleRate });
     }
 
-    // Decode base64 to ArrayBuffer
+    // Ensure AudioContext is running (may have been suspended by browser policy)
+    if (this.audioContext.state !== 'running') {
+      await this.audioContext.resume();
+    }
+
+    // Decode base64 → Uint8Array efficiently
     const binaryString = atob(base64Audio);
-    const len = binaryString.length;
-    const bytes = new Uint8Array(len);
-    for (let i = 0; i < len; i++) {
-      bytes[i] = binaryString.charCodeAt(i);
-    }
+    const bytes = Uint8Array.from(binaryString, c => c.charCodeAt(0));
 
-    // Convert PCM to Float32
+    // Convert 16-bit PCM → Float32
     const int16Array = new Int16Array(bytes.buffer);
     const float32Array = new Float32Array(int16Array.length);
     for (let i = 0; i < int16Array.length; i++) {
       float32Array[i] = int16Array[i] / 32768.0;
     }
 
-    // Create AudioBuffer
+    // Create AudioBuffer and schedule immediate playback
     const audioBuffer = this.audioContext.createBuffer(1, float32Array.length, sampleRate);
     audioBuffer.getChannelData(0).set(float32Array);
 
-    // Play the audio
     const source = this.audioContext.createBufferSource();
     source.buffer = audioBuffer;
     source.connect(this.audioContext.destination);
-    
+
     return new Promise((resolve) => {
       source.onended = () => resolve();
-      source.start();
+      source.start(0); // start at the earliest possible time
     });
   }
 

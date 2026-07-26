@@ -25,8 +25,14 @@ async def websocket_endpoint(websocket: WebSocket, session_id: str):
                     controller = session_manager.get_controller(session_id)
                     if controller:
                         await controller.start_interview()
+            except WebSocketDisconnect:
+                print(f"[{session_id}] WebSocket disconnected")
+                break
+            except ValueError as e:
+                print(f"[{session_id}] Invalid JSON: {e}")
             except Exception as e:
-                print(f"[{session_id}] Invalid JSON or error: {e}")
+                print(f"[{session_id}] WebSocket receive error: {e}")
+                break
     except WebSocketDisconnect:
         print(f"[{session_id}] WebSocket disconnected")
     finally:
