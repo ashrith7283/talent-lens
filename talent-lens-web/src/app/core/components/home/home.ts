@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, ViewChild, ElementRef, signal } from '@angular/core';
+import { Component, OnInit, OnDestroy, AfterViewInit, ViewChild, ElementRef, signal } from '@angular/core';
 import { ButtonModule } from 'primeng/button';
 import { CommonModule } from '@angular/common';
 import { CardModule } from 'primeng/card';
@@ -14,8 +14,8 @@ import { Subscription } from 'rxjs';
   templateUrl: './home.html',
   styleUrls: ['./home.scss'],
 })
-export class Home implements OnInit, OnDestroy {
-  @ViewChild('localVideo') localVideo!: ElementRef;
+export class Home implements OnInit, OnDestroy, AfterViewInit {
+  @ViewChild('localVideo') localVideo!: ElementRef<HTMLVideoElement>;
 
   public localStream: MediaStream | null = null;
 
@@ -36,6 +36,16 @@ export class Home implements OnInit, OnDestroy {
   private subscriptions: Subscription[] = [];
   
   constructor(private core: Core) {}
+
+  ngAfterViewInit() {
+    // Programmatically mute the local video element to prevent hearing own voice.
+    // The HTML muted attribute is unreliable with Angular's dynamic [srcObject] binding.
+    if (this.localVideo?.nativeElement) {
+      const video = this.localVideo.nativeElement;
+      video.muted = true;
+      video.volume = 0;
+    }
+  }
 
   async ngOnInit() {
     try {
@@ -137,7 +147,13 @@ export class Home implements OnInit, OnDestroy {
       await this.core.prewarmAudio();
 
       await this.core.createPeerConnection(this.localStream);
-      
+
+      // Re-mute the video element after stream reassignment
+      if (this.localVideo?.nativeElement) {
+        this.localVideo.nativeElement.muted = true;
+        this.localVideo.nativeElement.volume = 0;
+      }
+
       // Wait for WebSocket to be ready before starting
       await this.core.waitForWebSocket();
 

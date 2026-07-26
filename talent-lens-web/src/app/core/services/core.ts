@@ -58,6 +58,15 @@ export class Core {
       this.pc!.addTrack(track, localStream);
     });
 
+    // Mute any incoming remote audio track to prevent echo.
+    // AI audio is delivered via WebSocket, so the WebRTC remote track
+    // (silent placeholder from backend) should never play through speakers.
+    this.pc.ontrack = (event: RTCTrackEvent) => {
+      if (event.track.kind === 'audio') {
+        event.track.enabled = false;
+      }
+    };
+
     return this.pc;
   }
 
@@ -137,15 +146,18 @@ export class Core {
         // Mute mic before playing AI audio
         this.setMicrophoneMuted(true);
         this.isAiSpeaking$.next(true);
-        
-        await this.playAudio(data.audio, data.sampleRate || 24000);
-        
-        // Wait a moment for any echo to dissipate
-        await new Promise(resolve => setTimeout(resolve, 150));
-        
-        // Unmute mic after audio finishes
-        this.setMicrophoneMuted(false);
-        this.isAiSpeaking$.next(false);
+
+        try {
+          await this.playAudio(data.audio, data.sampleRate || 24000);
+          // Wait a moment for any echo to dissipate
+          await new Promise(resolve => setTimeout(resolve, 150));
+        } catch (err) {
+          console.error('Audio playback failed:', err);
+        } finally {
+          // Always unmute mic, even if playback fails
+          this.setMicrophoneMuted(false);
+          this.isAiSpeaking$.next(false);
+        }
       }
     };
 

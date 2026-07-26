@@ -47,7 +47,7 @@
       </div>
 
       <div class="video-box">
-        <video #localVideo [srcObject]="localStream" autoplay playsinline muted></video>
+        <video #localVideo [srcObject]="localStream" autoplay playsinline [muted]="true"></video>
         <div class="status-overlay">
           <p-badge value="👤 YOU (CANDIDATE)" severity="success"></p-badge>
         </div>
